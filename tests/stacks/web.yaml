@@ -1,0 +1,147 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Three-tier web shop, made up for testing the reviewer
+Parameters:
+  CertificateArn: {Type: String, Default: "arn:aws:acm:eu-north-1:123456789012:certificate/example"}
+  ImageId: {Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>", Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}
+Resources:
+  Vpc: {Type: AWS::EC2::VPC, Properties: {CidrBlock: 10.20.0.0/16}}
+  Gateway: {Type: AWS::EC2::InternetGateway}
+  Attachment: {Type: AWS::EC2::VPCGatewayAttachment, Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}}
+  PublicA: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.0.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}}
+  PublicB: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.1.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}}
+  AppA: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.10.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}}
+  AppB: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.11.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}}
+  DataA: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.20.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}}
+  DataB: {Type: AWS::EC2::Subnet, Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.21.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}}
+  PublicTable: {Type: AWS::EC2::RouteTable, Properties: {VpcId: !Ref Vpc}}
+  AppTableA: {Type: AWS::EC2::RouteTable, Properties: {VpcId: !Ref Vpc}}
+  AppTableB: {Type: AWS::EC2::RouteTable, Properties: {VpcId: !Ref Vpc}}
+  DataTable: {Type: AWS::EC2::RouteTable, Properties: {VpcId: !Ref Vpc}}
+  PublicOut: {Type: AWS::EC2::Route, DependsOn: Attachment, Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}}
+  AppOutA: {Type: AWS::EC2::Route, Properties: {RouteTableId: !Ref AppTableA, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatA}}
+  AppOutB: {Type: AWS::EC2::Route, Properties: {RouteTableId: !Ref AppTableB, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatB}}
+  JoinPublicA: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref PublicA, RouteTableId: !Ref PublicTable}}
+  JoinPublicB: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref PublicB, RouteTableId: !Ref PublicTable}}
+  JoinAppA: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref AppA, RouteTableId: !Ref AppTableA}}
+  JoinAppB: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref AppB, RouteTableId: !Ref AppTableB}}
+  JoinDataA: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref DataA, RouteTableId: !Ref DataTable}}
+  JoinDataB: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref DataB, RouteTableId: !Ref DataTable}}
+  AddressA: {Type: AWS::EC2::EIP, DependsOn: Attachment, Properties: {Domain: vpc}}
+  AddressB: {Type: AWS::EC2::EIP, DependsOn: Attachment, Properties: {Domain: vpc}}
+  NatA: {Type: AWS::EC2::NatGateway, Properties: {SubnetId: !Ref PublicA, AllocationId: !GetAtt AddressA.AllocationId}}
+  NatB: {Type: AWS::EC2::NatGateway, Properties: {SubnetId: !Ref PublicB, AllocationId: !GetAtt AddressB.AllocationId}}
+  FilesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref AppTableA, !Ref AppTableB]
+  Files:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - {Status: Enabled, NoncurrentVersionExpiration: {NoncurrentDays: 30}}
+  BalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Visitors
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  AppGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Shop servers
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref BalancerGroup}
+  DataGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Database
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref AppGroup}
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: PublicOut
+    Properties: {Scheme: internet-facing, Subnets: [!Ref PublicA, !Ref PublicB], SecurityGroups: [!Ref BalancerGroup]}
+  Targets: {Type: AWS::ElasticLoadBalancingV2::TargetGroup, Properties: {VpcId: !Ref Vpc, Port: 8080, Protocol: HTTP, HealthCheckPath: /health}}
+  Plain:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - {Type: redirect, RedirectConfig: {Protocol: HTTPS, Port: "443", StatusCode: HTTP_301}}
+  Secure:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      Port: 443
+      Protocol: HTTPS
+      Certificates: [{CertificateArn: !Ref CertificateArn}]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  Server:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref ImageId
+        InstanceType: t3.small
+        SecurityGroupIds: [!Ref AppGroup]
+        MetadataOptions: {HttpTokens: required}
+        BlockDeviceMappings: [{DeviceName: /dev/xvda, Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true}}]
+  Servers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy: {AutoScalingRollingUpdate: {MinInstancesInService: 1}}
+    Properties:
+      VPCZoneIdentifier: [!Ref AppA, !Ref AppB]
+      LaunchTemplate: {LaunchTemplateId: !Ref Server, Version: !GetAtt Server.LatestVersionNumber}
+      MinSize: "2"
+      MaxSize: "4"
+      TargetGroupARNs: [!Ref Targets]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 300
+  Growth:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref Servers
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration: {TargetValue: 60, PredefinedMetricSpecification: {PredefinedMetricType: ASGAverageCPUUtilization}}
+  DataSubnets: {Type: AWS::RDS::DBSubnetGroup, Properties: {DBSubnetGroupDescription: Data, SubnetIds: [!Ref DataA, !Ref DataB]}}
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t3.small
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: true
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 7
+      MasterUsername: shop
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DataSubnets
+      VPCSecurityGroups: [!Ref DataGroup]
+  Alerts: {Type: AWS::SNS::Topic}
+  DiskAlmostFull:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{Name: DBInstanceIdentifier, Value: !Ref Database}]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 2000000000
+      ComparisonOperator: LessThanThreshold
+      AlarmActions: [!Ref Alerts]

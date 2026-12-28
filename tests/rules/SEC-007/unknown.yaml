@@ -1,0 +1,28 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: unknown
+            Principal: {AWS: !Ref Unset}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+  Files:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicPolicy: false, RestrictPublicBuckets: !Ref Unset}
+  FilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: unknown
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${Files.Arn}/*"

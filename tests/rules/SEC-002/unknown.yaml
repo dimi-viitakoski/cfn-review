@@ -1,0 +1,16 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Sg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the deciding value is missing
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: !Ref Unset} # expect: unknown
+        - {IpProtocol: !Ref Unset, CidrIp: 0.0.0.0/0} # expect: unknown
+        - {IpProtocol: tcp, FromPort: 0, ToPort: !Ref Unset, CidrIp: 0.0.0.0/0} # expect: unknown
+  AllUnknown:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the whole list is missing
+      SecurityGroupIngress: !ImportValue rules # expect: unknown

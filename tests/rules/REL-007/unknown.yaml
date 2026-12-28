@@ -1,0 +1,49 @@
+Parameters:
+  Group: {Type: "AWS::EC2::SecurityGroup::Id"}
+  AppPort: {Type: Number}
+Resources:
+  BalancerGroup: {Type: "AWS::EC2::SecurityGroup"}
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {SecurityGroups: [!Ref BalancerGroup]}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      DefaultActions:
+        - {Type: forward, TargetGroupArn: !Ref First}
+        - {Type: forward, TargetGroupArn: !Ref Second}
+        - {Type: forward, TargetGroupArn: !Ref Third}
+  First:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 80 # expect: unknown
+      Targets: [{Id: !Ref ServerWithOtherGroup}]
+  ServerWithOtherGroup:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref Group]}
+  Second:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: !Ref AppPort # expect: unknown
+      Targets: [{Id: !Ref Server}]
+  Server:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref ServerGroup]}
+  ServerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref BalancerGroup}
+  # Another stack may open the exported group.
+  Third:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 80 # expect: unknown
+      Targets: [{Id: !Ref SharedServer}]
+  SharedServer:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref SharedGroup]}
+  SharedGroup: {Type: "AWS::EC2::SecurityGroup"}
+Outputs:
+  Shared: {Value: !Ref SharedGroup}

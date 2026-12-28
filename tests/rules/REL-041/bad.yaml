@@ -1,0 +1,40 @@
+Resources:
+  Plan:
+    Type: AWS::Backup::BackupPlan
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupPlan:
+        BackupPlanName: example
+        BackupPlanRule: [{RuleName: daily, TargetBackupVault: Default, ScheduleExpression: "cron(0 3 * * ? *)"}]
+  Orders:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      Tags: [{Key: Backup, Value: "yes"}]
+  OtherValue:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref Plan
+      BackupSelection:
+        SelectionName: othervalue
+        IamRoleArn: arn:aws:iam::123456789012:role/example
+        ListOfTags: # expect: high
+          - ConditionType: STRINGEQUALS
+            ConditionKey: Backup
+            ConditionValue: "true"
+  OtherCapitals:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref Plan
+      BackupSelection:
+        SelectionName: othercapitals
+        IamRoleArn: arn:aws:iam::123456789012:role/example
+        ListOfTags: # expect: high
+          - ConditionType: STRINGEQUALS
+            ConditionKey: backup
+            ConditionValue: "yes"

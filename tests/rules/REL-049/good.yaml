@@ -1,0 +1,36 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  More: {Type: String, Default: "no"}
+Conditions:
+  WantsMore: !Equals [!Ref More, "yes"]
+Resources:
+  Network:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://example.s3.amazonaws.com/nested/network.yaml
+      Parameters:
+        Size: small
+  Wide:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://example.s3.amazonaws.com/nested/network.yaml
+      Parameters:
+        Size: large
+        Zones: "a, c"
+        Public: "yes"
+  # Its template isn't here, so nothing is known about it.
+  Elsewhere:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://example.s3.amazonaws.com/database.yaml
+      Parameters: {Vpc: !GetAtt Network.Outputs.VpcId}
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Example
+      VpcId: !GetAtt Network.Outputs.VpcId
+      Tags:
+        - {Key: Gateway, Value: !GetAtt Wide.Outputs.GatewayId}
+        - {Key: Database, Value: !GetAtt Elsewhere.Outputs.Address}
+        # This side isn't used, so nobody asks for the gateway.
+        - {Key: Other, Value: !If [WantsMore, !GetAtt Network.Outputs.GatewayId, none]}

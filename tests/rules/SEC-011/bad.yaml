@@ -1,0 +1,9 @@
+Resources:
+  User: {Type: "AWS::IAM::User"}
+  Key: {Type: "AWS::IAM::AccessKey", Properties: {UserName: !Ref User}} # expect: medium
+  Shown: {Type: "AWS::IAM::AccessKey", Properties: {UserName: !Ref User}} # expect: high
+  AlsoShown: {Type: "AWS::IAM::AccessKey", Properties: {UserName: !Ref User}} # expect: high
+Outputs:
+  Id: {Value: !Ref Key}
+  Secret: {Value: !GetAtt Shown.SecretAccessKey}
+  Both: {Value: !Sub "${AlsoShown}/${AlsoShown.SecretAccessKey}"}

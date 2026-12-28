@@ -1,0 +1,7 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures: [!Ref Unset] # expect: unknown

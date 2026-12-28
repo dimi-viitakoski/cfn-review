@@ -1,0 +1,2 @@
+Resources:
+  Database: {Type: "AWS::RDS::DBInstance", DeletionPolicy: Delete} # expect: medium

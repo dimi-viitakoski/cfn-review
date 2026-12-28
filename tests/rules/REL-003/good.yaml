@@ -1,0 +1,64 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {Port: 80, Protocol: HTTP, VpcId: vpc-0123456789abcdef0}
+  Asks:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      TargetGroupARNs: [!Ref Targets]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 300
+  AsksBoth:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      TargetGroupARNs: [!Ref Targets]
+      HealthCheckType: EBS,ELB
+      HealthCheckGracePeriod: 300
+  # No load balancer, so there is nothing to ask.
+  Alone:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  NothingListed:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      TargetGroupARNs: []
+  # VPC Lattice has a health check type of its own.
+  Lattice:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      TrafficSources: [{Identifier: "arn:aws:vpc-lattice:eu-west-1:123456789012:targetgroup/tg-0123456789abcdef0", Type: vpc-lattice}]
+      HealthCheckType: VPC_LATTICE
+      HealthCheckGracePeriod: 300
+  # The target groups are unknown, but it asks the load balancer anyway.
+  AsksAnyway:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      TargetGroupARNs: [!Ref Unset]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 300

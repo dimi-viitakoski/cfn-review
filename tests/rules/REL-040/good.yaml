@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  WorkGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      GroupDescription: WorkGroup
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          CidrIp: 10.0.0.0/16
+  ProxyGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      GroupDescription: ProxyGroup
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt WorkGroup.GroupId
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      GroupDescription: DatabaseGroup
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt ProxyGroup.GroupId
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "def handler(event, context): pass"}
+      VpcConfig: {SecurityGroupIds: [!GetAtt WorkGroup.GroupId], SubnetIds: [subnet-0123456789abcdef0]}
+      Environment: {Variables: {HOST: !GetAtt Proxy.Endpoint}}
+  Proxy: {Type: "AWS::RDS::DBProxy", Properties: {DBProxyName: example, EngineFamily: MYSQL, RoleArn: "arn:aws:iam::123456789012:role/example", Auth: [{SecretArn: "arn:aws:secretsmanager:eu-west-1:123456789012:secret:example-AbCdEf"}], VpcSubnetIds: [subnet-0123456789abcdef0, subnet-0123456789abcdef1], VpcSecurityGroupIds: [!GetAtt ProxyGroup.GroupId]}}
+  Behind: {Type: "AWS::RDS::DBProxyTargetGroup", Properties: {DBProxyName: !Ref Proxy, TargetGroupName: default, DBClusterIdentifiers: [!Ref Database]}}
+  Database: {Type: "AWS::RDS::DBCluster", DeletionPolicy: Snapshot, UpdateReplacePolicy: Snapshot, Properties: {Engine: aurora-mysql, MasterUsername: example, ManageMasterUserPassword: true, StorageEncrypted: true, VpcSecurityGroupIds: [!GetAtt DatabaseGroup.GroupId]}}
+  # Its group is from outside, so nobody knows here.
+  Elsewhere:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "def handler(event, context): pass"}
+      VpcConfig: {SecurityGroupIds: [sg-0123456789abcdef0], SubnetIds: [subnet-0123456789abcdef0]}
+      Environment: {Variables: {HOST: !GetAtt Database.Endpoint.Address}}
+  # Knows only the ARN, which is for the Data API. That needs no connection.
+  DataApi:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "def handler(event, context): pass"}
+      Environment: {Variables: {CLUSTER: !GetAtt Database.DBClusterArn, TEXT: !Sub "x/${Database}"}}

@@ -1,0 +1,8 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  App:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: example
+      PidMode: task
+      ContainerDefinitions: [{Name: app, Image: "public.ecr.aws/nginx/nginx:1.27", Memory: 256}]

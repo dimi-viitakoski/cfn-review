@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  Post:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !GetAtt Api.RootResourceId
+      HttpMethod: POST
+      AuthorizationType: NONE
+      ApiKeyRequired: true
+      Integration: {Type: MOCK}
+  Deployment: {Type: "AWS::ApiGateway::Deployment", DependsOn: Post, Properties: {RestApiId: !Ref Api}}
+  Stage: {Type: "AWS::ApiGateway::Stage", Properties: {RestApiId: !Ref Api, DeploymentId: !Ref Deployment, StageName: prod}}
+  PartnerKey: {Type: "AWS::ApiGateway::ApiKey", Properties: {Enabled: true}}
+  PartnerPlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      ApiStages: [{ApiId: !Ref Api, Stage: !Ref Stage}]
+      Throttle: {BurstLimit: 20, RateLimit: 10}
+  KeyInPlan:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref PartnerKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref PartnerPlan

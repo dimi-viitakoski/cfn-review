@@ -1,0 +1,7 @@
+Resources:
+  Orders: {Type: "AWS::Kinesis::Stream"} # expect: medium
+  Intake:
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {STREAM: !Ref Orders}}
+      Code: {ZipFile: "def handler(event, context): kinesis.put_record(StreamName=STREAM)"}

@@ -1,0 +1,48 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  FailedEvents: {Type: "AWS::SQS::Queue"}
+
+  WithQueue:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+      DeadLetterConfig:
+        TargetArn: !GetAtt FailedEvents.Arn
+
+  WithDestination:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+  Destination:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref WithDestination
+      Qualifier: $LATEST
+      DestinationConfig: {OnFailure: {Destination: !GetAtt FailedEvents.Arn}}
+
+  # Nothing in this template calls it without waiting.
+  CalledDirectly:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+
+  # The last two targets are certainly not functions, although one is partly unknown.
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets:
+        - {Id: queue, Arn: !GetAtt WithQueue.Arn}
+        - {Id: destination, Arn: !GetAtt WithDestination.Arn}
+        - {Id: other, Arn: !GetAtt FailedEvents.Arn}
+        - {Id: topic, Arn: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${Unset}"}

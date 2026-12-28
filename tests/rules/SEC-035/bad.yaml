@@ -1,0 +1,11 @@
+Resources:
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 6 # expect: medium
+  # Fine: the default is 8 characters of every kind.
+  Default:
+    Type: AWS::Cognito::UserPool
+    Properties: {UserPoolName: example}

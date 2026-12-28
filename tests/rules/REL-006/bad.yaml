@@ -1,0 +1,23 @@
+Resources:
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      GroupName: example-app # expect: low
+  # The stack name doesn't help: the old and the new one are in the same stack.
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: !Sub "${AWS::StackName}-db" # expect: low
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: example # expect: low
+  # Only a change of the amount is harmless.
+  Costs:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: example-monthly # expect: low
+        BudgetType: COST
+        TimeUnit: MONTHLY

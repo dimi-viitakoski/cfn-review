@@ -1,0 +1,70 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Order events, made up for testing the reviewer
+Resources:
+  Orders: {Type: AWS::SQS::Queue}
+  Failed: {Type: AWS::SQS::Queue, Properties: {MessageRetentionPeriod: 1209600}}
+  Source: {Type: AWS::SNS::Topic}
+  OrdersPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Orders]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Orders.Arn
+            Condition: {ArnEquals: {"aws:SourceArn": !Ref Source}}
+  ToQueue: {Type: AWS::SNS::Subscription, Properties: {TopicArn: !Ref Source, Protocol: sqs, Endpoint: !GetAtt Orders.Arn}}
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: failed
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: sqs:SendMessage, Resource: !GetAtt Failed.Arn}]
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Architectures: [arm64]
+      Role: !GetAtt WorkerRole.Arn
+      DeadLetterConfig: {TargetArn: !GetAtt Failed.Arn}
+      Environment: {Variables: {TABLE_NAME: example}}
+      Code: {ZipFile: "def handler(event, context): return 1"}
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {LogGroupName: !Sub "/aws/lambda/${Worker}", RetentionInDays: 30}
+  OnUpload:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern: {source: [example.shop]}
+      Targets: [{Id: worker, Arn: !GetAtt Worker.Arn}]
+  AllowUpload:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Worker
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt OnUpload.Arn
+  WorkerFails:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref Worker}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref Source]

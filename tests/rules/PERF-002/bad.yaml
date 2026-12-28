@@ -1,0 +1,50 @@
+Resources:
+  NothingScalesIt:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4 # expect: medium
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  # The schedule is for another group.
+  Neighbour:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: "10" # expect: medium
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      AutoScalingGroupName: example-a
+      Tags: [{Key: team, Value: owned, PropagateAtLaunch: true}]
+  Scheduled:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  Morning:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties: {AutoScalingGroupName: !Ref Scheduled, DesiredCapacity: 3, Recurrence: 0 8 * * *}
+  Other:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties: {AutoScalingGroupName: example-b, DesiredCapacity: 3, Recurrence: 0 8 * * *}
+  Service:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/Service
+      MinCapacity: 1
+      MaxCapacity: 4 # expect: medium
+  Another:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/Another
+      MinCapacity: 1
+      MaxCapacity: 4
+  KeepCpuNearTarget:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties: {ScalingTargetId: !Ref Another, PolicyType: TargetTrackingScaling}

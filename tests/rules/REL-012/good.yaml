@@ -1,0 +1,31 @@
+Resources:
+  Report:
+    Type: AWS::Lambda::Function
+    Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}}
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets: [{Id: report, Arn: !GetAtt Report.Arn}]
+  AllowSchedule:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Report
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Daily.Arn
+  # EventBridge can use a role instead of a permission.
+  WithRole:
+    Type: AWS::Lambda::Function
+    Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}}
+  Hourly:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      Targets: [{Id: one, Arn: !GetAtt WithRole.Arn, RoleArn: "arn:aws:iam::123456789012:role/example"}]
+  # This function belongs to another stack, which can hold the permission.
+  Weekly:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(7 days)
+      Targets: [{Id: one, Arn: "arn:aws:lambda:eu-west-1:123456789012:function:elsewhere"}]

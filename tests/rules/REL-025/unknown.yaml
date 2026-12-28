@@ -1,0 +1,10 @@
+Parameters:
+  On: {Type: String}
+Resources:
+  Load: {Type: "AWS::Glue::Job"}
+  Nightly:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Type: SCHEDULED
+      StartOnCreation: !Ref On # expect: unknown
+      Actions: [{JobName: !Ref Load}]

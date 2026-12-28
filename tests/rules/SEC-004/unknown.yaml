@@ -1,0 +1,23 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: unknown
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: !If [Maybe, {StringEquals: {"aws:SourceAccount": "123456789012"}}, !Ref "AWS::NoValue"]
+  Imported:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Statement: !ImportValue statements # expect: unknown

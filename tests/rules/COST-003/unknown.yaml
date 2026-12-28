@@ -1,0 +1,14 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  StatusNotKnown:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: {Status: !Ref Unset} # expect: unknown
+  RuleNotKnown:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: {Status: Enabled} # expect: unknown
+      LifecycleConfiguration:
+        Rules:
+          - {Status: !Ref Unset, NoncurrentVersionExpiration: {NoncurrentDays: 30}}

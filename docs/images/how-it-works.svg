@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" role="img">
+<title>Templates go in; a short summary and a full report come out</title>
+<rect width="960" height="280" rx="12" fill="#161615"/>
+<text x="40" y="44" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="18" fill="#ffffff" font-weight="600" xml:space="preserve">Your project</text>
+<rect x="40" y="64" width="190" height="42" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="58" y="91" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" xml:space="preserve">main.yaml</text>
+<rect x="40" y="118" width="190" height="42" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="58" y="145" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" xml:space="preserve">network.yaml</text>
+<rect x="40" y="172" width="190" height="42" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="58" y="199" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" xml:space="preserve">data.yaml</text>
+<path d="M244 139 L312 139" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M303 133 L312 139 L303 145" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<text x="278" y="126" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#a3a39c" text-anchor="middle" xml:space="preserve">reads</text>
+<rect x="326" y="40" width="290" height="200" rx="8" fill="#232321" stroke="#2fb98a" stroke-width="1.5"/>
+<text x="471" y="74" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="20" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">cfn-review</text>
+<text x="362" y="104" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#d2d2cc" xml:space="preserve">1  joins your templates</text>
+<text x="362" y="130" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#d2d2cc" xml:space="preserve">2  follows their connections</text>
+<text x="362" y="156" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#d2d2cc" xml:space="preserve">3  applies the rules</text>
+<text x="471" y="196" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#2fb98a" text-anchor="middle" xml:space="preserve">a closed box: no network,</text>
+<text x="471" y="216" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#2fb98a" text-anchor="middle" xml:space="preserve">never changes your files</text>
+<path d="M630 94 L698 94" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M689 88 L698 94 L689 100" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<path d="M630 192 L698 192" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M689 186 L698 192 L689 198" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<rect x="712" y="65" width="210" height="58" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/><text x="817.0" y="90" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">Short summary</text><text x="817.0" y="110" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a39c" text-anchor="middle" xml:space="preserve">in your terminal</text>
+<rect x="712" y="163" width="210" height="58" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/><text x="817.0" y="188" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">Full report</text><text x="817.0" y="208" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a39c" text-anchor="middle" xml:space="preserve">a page for your browser</text>
+</svg>

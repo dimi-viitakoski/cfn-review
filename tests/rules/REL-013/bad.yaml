@@ -1,0 +1,46 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC", Properties: {CidrBlock: 10.0.0.0/16}}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  PublicSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24}}
+  PrivateSubnetA: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.1.0/24}}
+  PrivateSubnetB: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.2.0/24}}
+  PublicTable: {Type: "AWS::EC2::RouteTable", Properties: {VpcId: !Ref Vpc}}
+  Out:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  Join:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}
+  FunctionGroup: {Type: "AWS::EC2::SecurityGroup", Properties: {GroupDescription: Function, VpcId: !Ref Vpc}}
+  # One public subnet is enough: some calls start there.
+  Report:
+    Type: AWS::Lambda::Function
+    Properties:
+      VpcConfig:
+        SecurityGroupIds: [!Ref FunctionGroup]
+        SubnetIds: [!Ref PrivateSubnetA, !Ref PublicSubnet] # expect: low
+
+  # Proven: the role is for a table, and nothing leads to DynamoDB.
+  Orders: {Type: "AWS::DynamoDB::Table"}
+  SaverRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "dynamodb:PutItem", Resource: !GetAtt Orders.Arn}]}}]
+  Saver:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt SaverRole.Arn
+      VpcConfig:
+        SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB] # expect: high
+  # A queue in the environment variables says the same, also in a public subnet.
+  Jobs: {Type: "AWS::SQS::Queue"}
+  Sender:
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {QUEUE: !Ref Jobs}}
+      VpcConfig:
+        SubnetIds: [!Ref PublicSubnet] # expect: high

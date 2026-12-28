@@ -1,0 +1,7 @@
+Parameters:
+  Nodes: {Type: Number}
+Resources:
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Properties:
+      NumCacheClusters: !Ref Nodes # expect: unknown

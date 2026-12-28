@@ -1,0 +1,18 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  SecurityHeaders: {Type: "AWS::CloudFront::ResponseHeadersPolicy", Properties: {ResponseHeadersPolicyConfig: {Name: example, SecurityHeadersConfig: {ContentTypeOptions: {Override: true}}}}}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Origins: [{Id: site, DomainName: www.example.com, CustomOriginConfig: {OriginProtocolPolicy: https-only}}]
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+  # Another stack may use this one.
+  Shared: {Type: "AWS::CloudFront::ResponseHeadersPolicy", Properties: {ResponseHeadersPolicyConfig: {Name: shared, SecurityHeadersConfig: {ContentTypeOptions: {Override: true}}}}}
+Outputs:
+  Shared: {Value: !Ref Shared}

@@ -1,0 +1,20 @@
+Parameters:
+  Subnet: {Type: "AWS::EC2::Subnet::Id"}
+  Launch: {Type: String}
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  UnknownSubnet:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: FARGATE
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref Subnet] # expect: unknown
+  UnknownKind:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: !Ref Launch
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref PrivateSubnet] # expect: unknown

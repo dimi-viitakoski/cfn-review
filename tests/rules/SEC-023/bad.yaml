@@ -1,0 +1,8 @@
+Resources:
+  Policy:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: example
+      FirewallPolicy:
+        StatelessDefaultActions: ["aws:pass"] # expect: high
+        StatelessFragmentDefaultActions: ["aws:forward_to_sfe"]

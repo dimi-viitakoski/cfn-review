@@ -1,0 +1,92 @@
+Parameters:
+  DbPassword: {Type: String, NoEcho: true}
+  EmptyPassword: {Type: String, NoEcho: true, Default: ""}
+  # Names of things, not secrets.
+  DbUsername: {Type: String, NoEcho: true, Default: example}
+  KeyName: {Type: String, Default: example-key}
+  PasswordLength: {Type: Number, Default: 32}
+  DbSecret: {Type: String, Default: example/database}
+  ApiToken: {Type: "AWS::SSM::Parameter::Value<String>", Default: /example/token}
+Conditions:
+  HasPassword: !Not [!Equals [!Ref EmptyPassword, ""]]
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      MasterUsername: "{{resolve:secretsmanager:example/database:SecretString:username}}"
+      MasterUserPassword: "{{resolve:secretsmanager:example/database:SecretString:password}}"
+  Generated:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "example"}'
+        GenerateStringKey: password
+  # The real value comes from a parameter, from another secret, or after the deployment.
+  FromParameter:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: !Sub '{"username": "example", "password": "${DbPassword}"}'
+  # The names of a parameter and a condition are not secrets.
+  OnlyParameter:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: !Ref DbPassword
+  Chosen:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: !If [HasPassword, !Sub '{"password": "${EmptyPassword}"}', !Ref "AWS::NoValue"]
+  Copied:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: '{"password": "{{resolve:secretsmanager:example/database:SecretString:password}}"}'
+  FilledInLater:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: '{"webhook": "REPLACE_ME", "password": "REPLACE_VIA_put-secret-value"}'
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+      Environment:
+        Variables:
+          DB_PASSWORD: !Ref DbPassword
+          ADMIN_PASSWORD: !Ref EmptyPassword
+          DB_SECRET: !Ref DbSecret
+          SECRET_ARN: arn:aws:secretsmanager:eu-west-1:123456789012:secret:example
+          SESSION_TOKEN: https://example.com/oauth/v2/token-endpoint-1
+          KEY_NAME: !Ref KeyName
+          RESET_PASSWORD: "true"
+          LENGTH: !Ref PasswordLength
+          TOKEN: !Ref ApiToken
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-0123456789abcdef0
+      InstanceType: t4g.micro
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          PASSWORD=$(aws secretsmanager get-secret-value --secret-id example)
+          export DB_PASSWORD="${DbPassword}"
+          sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: arn:aws:iam::123456789012:role/example
+      ContainerDefinitions:
+        - Name: web
+          Image: example
+          Memory: 256
+          Environment:
+            - {Name: DB_USER, Value: !Ref DbUsername}
+          Secrets:
+            - Name: DB_PASSWORD
+              ValueFrom: arn:aws:secretsmanager:eu-west-1:123456789012:secret:example

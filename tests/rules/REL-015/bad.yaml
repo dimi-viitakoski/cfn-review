@@ -1,0 +1,71 @@
+Resources:
+  Key: {Type: "AWS::KMS::Key"}
+  Nickname: {Type: "AWS::KMS::Alias", Properties: {AliasName: alias/example, TargetKeyId: !Ref Key}}
+  # Only S3 may use this key: the account isn't in its policy, so a role's own policy has no effect.
+  ClosedKey:
+    Type: AWS::KMS::Key
+    Properties:
+      KeyPolicy: {Statement: [{Effect: Allow, Principal: {Service: s3.amazonaws.com}, Action: "kms:*", Resource: "*"}]}
+  Table: {Type: "AWS::DynamoDB::Table", Properties: {SSESpecification: {SSEEnabled: true, KMSMasterKeyId: !Ref Nickname}}}
+  Files:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !GetAtt ClosedKey.Arn}}]}
+  Login: {Type: "AWS::SecretsManager::Secret", Properties: {KmsKeyId: !Ref Key}}
+  App:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies:
+        - PolicyName: use
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem"], Resource: !GetAtt Table.Arn} # expect: high
+              - {Effect: Allow, Action: "s3:*", Resource: !Sub "${Files.Arn}/*"} # expect: high
+              - {Effect: Allow, Action: "kms:Decrypt", Resource: !GetAtt ClosedKey.Arn}
+  Reader: {Type: "AWS::IAM::Role"}
+  ReaderRights:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref Reader
+      PolicyDocument:
+        Statement: {Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !Ref Login} # expect: high
+
+  # Nothing names the bucket, but the user's folder is in it. And a backup reads the table.
+  Shared: {Type: "AWS::S3::Bucket", Properties: {BucketName: example-shared, BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !Ref Key}}]}}}
+  Visitor:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: transfer.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:*", Resource: "*"}]}}]
+  Partner: {Type: "AWS::Transfer::User", Properties: {HomeDirectory: /example-shared/in, Role: !GetAtt Visitor.Arn}} # expect: high
+  Saver:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: backup.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "dynamodb:*", Resource: "*"}]}}]
+  Saved:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupSelection:
+        IamRoleArn: !GetAtt Saver.Arn # expect: high
+        Resources: [!GetAtt Table.Arn]
+
+  # The same, with the right to use the key.
+  OkShared: {Type: "AWS::S3::Bucket", Properties: {BucketName: example-other, BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !Ref Key}}]}}}
+  OkVisitor:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: transfer.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:*", Resource: "*"}, {Effect: Allow, Action: "kms:*", Resource: !GetAtt Key.Arn}]}}]
+  OkPartner: {Type: "AWS::Transfer::User", Properties: {HomeDirectory: /example-other/in, Role: !GetAtt OkVisitor.Arn}}
+  OkSaver:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: backup.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "dynamodb:*", Resource: "*"}, {Effect: Allow, Action: "kms:*", Resource: !GetAtt Key.Arn}]}}]
+  OkSaved:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupSelection:
+        IamRoleArn: !GetAtt OkSaver.Arn
+        Resources: [!GetAtt Table.Arn]

@@ -1,0 +1,9 @@
+Parameters:
+  Size: {Type: Number}
+  Kind: {Type: String}
+Resources:
+  Data:
+    Type: AWS::EC2::Volume
+    Properties:
+      Size: !Ref Size # expect: unknown
+      VolumeType: !Ref Kind # expect: unknown

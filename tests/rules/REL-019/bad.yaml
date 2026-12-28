@@ -1,0 +1,6 @@
+Resources:
+  Worker: {Type: "AWS::Lambda::Function"}
+  Orders: {Type: "AWS::SQS::Queue"} # expect: medium
+  # Made for it, but nothing points to it.
+  OrdersDeadLetterQueue: {Type: "AWS::SQS::Queue"}
+  FromQueue: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt Orders.Arn}}

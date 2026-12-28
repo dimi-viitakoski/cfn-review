@@ -1,0 +1,13 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Report: {Type: "AWS::Lambda::Function"}
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets:
+        - {Id: report, Arn: !GetAtt Report.Arn} # expect: unknown
+  Allow:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Report, Principal: !Ref Unset}

@@ -1,0 +1,18 @@
+Resources:
+  Reports:
+    Type: AWS::Redshift::Cluster
+    Properties:
+      ClusterType: single-node
+      NodeType: ra3.xlplus
+      DBName: example
+      MasterUsername: example
+      ManageMasterPassword: true
+      EnhancedVpcRouting: false # expect: low
+  Default: # expect: low
+    Type: AWS::Redshift::Cluster
+    Properties:
+      ClusterType: single-node
+      NodeType: ra3.xlplus
+      DBName: example
+      MasterUsername: example
+      ManageMasterPassword: true

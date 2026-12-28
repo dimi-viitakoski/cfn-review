@@ -1,0 +1,26 @@
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-0123456789abcdef0
+      InstanceType: t4g.micro
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          aws ec2 associate-address --allocation-id ${FromScript.AllocationId}
+  Address: {Type: "AWS::EC2::EIP"}
+  Attachment:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      InstanceId: !Ref Server
+  FromScript: {Type: "AWS::EC2::EIP"}
+  Direct:
+    Type: AWS::EC2::EIP
+    Properties: {InstanceId: !Ref Server}
+  ForNat: {Type: "AWS::EC2::EIP"}
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId: subnet-0123456789abcdef0
+      AllocationId: !GetAtt ForNat.AllocationId

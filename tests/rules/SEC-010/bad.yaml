@@ -1,0 +1,15 @@
+Parameters:
+  DatabasePassword: {Type: String, NoEcho: true}
+  ApiToken: {Type: String}
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      UserData: # expect: medium
+        Fn::Base64: !Sub |
+          echo "DB=${DatabasePassword}" > /etc/example
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        UserData: {"Fn::Base64": !Join ["", ["export TOKEN=", !Ref ApiToken]]} # expect: medium

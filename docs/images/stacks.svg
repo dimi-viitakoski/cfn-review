@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 266" role="img">
+<title>Three ways to connect stacks</title>
+<rect width="960" height="266" rx="12" fill="#161615"/>
+<text x="30" y="55" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" fill="#ffffff" font-weight="600" xml:space="preserve">Nested stack</text>
+<text x="30" y="75" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#2fb98a" xml:space="preserve">found by itself</text>
+<rect x="250" y="28" width="170" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="335" y="61" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">main.yaml</text>
+<path d="M434 61 L716 61" fill="none" stroke="#2fb98a" stroke-width="2"/><path d="M707 55 L716 61 L707 67" fill="none" stroke="#2fb98a" stroke-width="2"/>
+<text x="575" y="50" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="15" fill="#a3a39c" text-anchor="middle" xml:space="preserve">TemplateURL</text>
+<rect x="730" y="28" width="200" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="830" y="61" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">network.yaml</text>
+<text x="30" y="133" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" fill="#ffffff" font-weight="600" xml:space="preserve">Export</text>
+<text x="30" y="153" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#2fb98a" xml:space="preserve">needs the stack&#x27;s name</text>
+<rect x="250" y="106" width="170" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="335" y="139" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">data.yaml</text>
+<path d="M434 139 L716 139" fill="none" stroke="#2fb98a" stroke-width="2"/><path d="M707 133 L716 139 L707 145" fill="none" stroke="#2fb98a" stroke-width="2"/>
+<text x="575" y="128" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="15" fill="#a3a39c" text-anchor="middle" xml:space="preserve">Fn::ImportValue</text>
+<rect x="730" y="106" width="200" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="830" y="139" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">network.yaml</text>
+<text x="30" y="211" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" fill="#ffffff" font-weight="600" xml:space="preserve">By hand</text>
+<text x="30" y="231" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" fill="#e3b341" xml:space="preserve">write it in stacks.yaml</text>
+<rect x="250" y="184" width="170" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="335" y="217" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">app.yaml</text>
+<path d="M434 217 L716 217" fill="none" stroke="#e3b341" stroke-width="2" stroke-dasharray="6 5"/><path d="M707 211 L716 217 L707 223" fill="none" stroke="#e3b341" stroke-width="2"/>
+<text x="575" y="206" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="15" fill="#a3a39c" text-anchor="middle" xml:space="preserve">DatabaseAddress</text>
+<rect x="730" y="184" width="200" height="54" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<text x="830" y="217" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="16" fill="#d2d2cc" text-anchor="middle" xml:space="preserve">data.yaml</text>
+</svg>

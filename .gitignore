@@ -1,0 +1,52 @@
+# Templates for trying the tool. They may be private, or belong to others.
+/samples/
+/my-shop/
+
+# Reports, which name the weak points of a template. Those in examples/reports/ are meant to be public.
+/out/
+/cfn-reviews/
+/*.html
+/*.json
+/*.jsonl
+/*.sarif
+
+# Passwords and keys
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+credentials*
+.aws/
+
+# Python and tests
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+/build/
+/dist/
+
+# Editors, AI tools and operating systems
+.vscode/
+.idea/
+.claude/
+.cursor/
+*.local.*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+*.bak
+*.orig
+*.log

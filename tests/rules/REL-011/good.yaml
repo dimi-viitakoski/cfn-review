@@ -1,0 +1,49 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC", Properties: {CidrBlock: 10.0.0.0/16}}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  PublicTable: {Type: "AWS::EC2::RouteTable", Properties: {VpcId: !Ref Vpc}}
+  RouteToInternet:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Gateway
+  Subnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24}}
+  # The address doesn't need the gateway, only what uses it. The NAT gateway waits through the route.
+  Address: {Type: "AWS::EC2::EIP", Properties: {Domain: vpc}}
+  Nat:
+    Type: AWS::EC2::NatGateway
+    DependsOn: [RouteToInternet]
+    Properties: {SubnetId: !Ref Subnet, AllocationId: !GetAtt Address.AllocationId}
+  PrivateNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref Subnet, ConnectivityType: private}
+
+  Balancer: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer", Properties: {Type: network, Subnets: [!Ref Subnet]}}
+  Group: {Type: "AWS::ElasticLoadBalancingV2::TargetGroup", Properties: {Protocol: TCP, Port: 80, VpcId: !Ref Vpc}}
+  # Two listeners: one is enough to connect the target group to the load balancer.
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties: {LoadBalancerArn: !Ref Balancer, Port: 80, Protocol: TCP, DefaultActions: [{Type: forward, TargetGroupArn: !Ref Group}]}
+  Second:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties: {LoadBalancerArn: !Ref Balancer, Port: 81, Protocol: TCP, DefaultActions: [{Type: forward, TargetGroupArn: !Ref Group}]}
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: Listener
+    Properties:
+      TaskDefinition: example
+      LoadBalancers: [{TargetGroupArn: !Ref Group, ContainerName: web, ContainerPort: 80}]
+
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  GetOrders:
+    Type: AWS::ApiGateway::Method
+    Properties: {RestApiId: !Ref Api, ResourceId: !GetAtt Api.RootResourceId, HttpMethod: GET, AuthorizationType: AWS_IAM, Integration: {Type: MOCK}}
+  # A name in the text is enough to make it wait.
+  Deployment:
+    Type: AWS::ApiGateway::Deployment
+    Properties: {RestApiId: !Ref Api, Description: !Sub "After ${GetOrders}"}

@@ -1,0 +1,15 @@
+Resources:
+  Plain: # expect: medium
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties: {MinSize: 1, MaxSize: 2}
+  # This policy only protects the size of the group from scheduled actions.
+  OnlySchedule: # expect: medium
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy:
+      AutoScalingScheduledAction: {IgnoreUnmodifiedGroupSizeProperties: true}
+    Properties: {MinSize: 1, MaxSize: 2}
+  SwitchedOff: # expect: medium
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy:
+      AutoScalingReplacingUpdate: {WillReplace: false}
+    Properties: {MinSize: 1, MaxSize: 2}

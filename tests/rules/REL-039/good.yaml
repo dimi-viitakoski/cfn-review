@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Orders: {Type: "AWS::DynamoDB::Table", DeletionPolicy: Retain, UpdateReplacePolicy: Retain, Properties: {BillingMode: PAY_PER_REQUEST, AttributeDefinitions: [{AttributeName: id, AttributeType: S}], KeySchema: [{AttributeName: id, KeyType: HASH}]}}
+  Reports: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  WorkRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  WorkRights:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: work
+      Roles: [!Ref WorkRole]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:PutItem
+              - dynamodb:DeleteItem
+            Resource: !GetAtt Orders.Arn
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkRole.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Environment: {Variables: {TABLE: !Ref Orders, LINKS: !Ref Reports}}
+      Code:
+        ZipFile: |
+          import boto3
+          def handler(event, context):
+              # The bucket is only named in a link.
+              table.delete_item(Key=event)
+  # A role from outside may well have the right.
+  Elsewhere:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "import boto3"}
+      Environment: {Variables: {TABLE: !Ref Orders}}
+  # It only counts the messages. The code isn't here, so that right is enough.
+  Waiting: {Type: "AWS::SQS::Queue", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  CountRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies:
+        - PolicyName: count
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "sqs:GetQueueAttributes", Resource: !GetAtt Waiting.Arn}
+  Count:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt CountRole.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {S3Bucket: example-code, S3Key: count.zip}
+      Environment: {Variables: {QUEUE_URL: !Ref Waiting}}
+  JobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies:
+        - PolicyName: work
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Reports.Arn}/new/list.csv"}
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Reports.Arn}/done/*"}
+  Job:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      TaskRoleArn: !GetAtt JobRole.Arn
+      ContainerDefinitions:
+        - Name: work
+          Image: example
+          Memory: 256
+          Command:
+            - --input
+            - !Sub s3://${Reports}/new/list.csv
+            - --output
+            - !Sub s3://${Reports}/done/

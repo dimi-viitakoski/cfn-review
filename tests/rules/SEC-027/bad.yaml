@@ -1,0 +1,9 @@
+Resources:
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      MfaConfiguration: "OFF" # expect: low
+  Default: # expect: low
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: example

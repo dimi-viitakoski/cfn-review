@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img">
+<title>One finding of the report, with four numbers</title>
+<rect width="960" height="450" rx="12" fill="#161615"/>
+<rect x="24" y="24" width="912" height="402" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/>
+<rect x="24" y="24" width="5" height="402" fill="#fb923c"/>
+<text x="52" y="60" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" fill="#fb923c" xml:space="preserve">▲</text>
+<text x="80" y="60" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="19" fill="#ffffff" font-weight="600" xml:space="preserve">Database in a public subnet</text>
+<text x="80" y="84" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a39c" xml:space="preserve">High · SEC-006 · Security · main/Data/Subnets</text>
+<text x="52" y="130" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a39c" xml:space="preserve">Why it matters</text>
+<text x="190" y="130" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">In a public subnet, only the settings of the database keep the</text>
+<text x="190" y="152" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">internet out: a public address and an open security group are …</text>
+<text x="52" y="198" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a39c" xml:space="preserve">Location</text>
+<text x="52" y="338" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a39c" xml:space="preserve">Fix</text>
+<text x="190" y="338" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">Use only private subnets in the subnet group, in at least two …</text>
+<text x="52" y="384" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a39c" xml:space="preserve">Example</text>
+<text x="190" y="384" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="15" fill="#d2d2cc" xml:space="preserve">SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]</text>
+<text x="190" y="198" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">main/Data/Database uses main/Data/Subnets</text>
+<text x="890" y="198" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="13" fill="#a3a39c" text-anchor="end" xml:space="preserve">line 24 of nested/data.yaml</text>
+<text x="190" y="225" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">main/Data/Subnets contains main/Network/SubnetA</text>
+<text x="890" y="225" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="13" fill="#a3a39c" text-anchor="end" xml:space="preserve">line 4 of nested/data.yaml</text>
+<text x="190" y="252" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">main/Network/SubnetA uses route table main/Network/Routes</text>
+<text x="890" y="252" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="13" fill="#a3a39c" text-anchor="end" xml:space="preserve">line 25 of …/network.yaml</text>
+<text x="190" y="279" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">main/Network/Routes has a route to an internet gateway</text>
+<text x="890" y="279" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="13" fill="#a3a39c" text-anchor="end" xml:space="preserve">line 24 of …/network.yaml</text>
+<rect x="40" y="36" width="866" height="58" rx="8" fill="none" stroke="#60a5fa" stroke-width="2"/><circle cx="906" cy="36" r="14" fill="#1d4ed8" stroke="#fff" stroke-width="2"/><text x="906" y="41.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">1</text>
+<rect x="40" y="108" width="866" height="56" rx="8" fill="none" stroke="#60a5fa" stroke-width="2"/><circle cx="906" cy="108" r="14" fill="#1d4ed8" stroke="#fff" stroke-width="2"/><text x="906" y="113.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">2</text>
+<rect x="40" y="176" width="866" height="116" rx="8" fill="none" stroke="#60a5fa" stroke-width="2"/><circle cx="906" cy="176" r="14" fill="#1d4ed8" stroke="#fff" stroke-width="2"/><text x="906" y="181.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">3</text>
+<rect x="40" y="316" width="866" height="84" rx="8" fill="none" stroke="#60a5fa" stroke-width="2"/><circle cx="906" cy="316" r="14" fill="#1d4ed8" stroke="#fff" stroke-width="2"/><text x="906" y="321.5" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">4</text>
+</svg>

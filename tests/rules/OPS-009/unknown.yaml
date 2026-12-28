@@ -1,0 +1,22 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Recorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Condition: Live
+    Properties:
+      RoleARN: arn:aws:iam::123456789012:role/example
+      RecordingGroup: # expect: unknown
+        AllSupported: false
+        ResourceTypes:
+          - AWS::EC2::Instance
+  Buckets:
+    Type: AWS::Config::ConfigRule
+    DependsOn: Recorder
+    Properties: {Source: {Owner: AWS, SourceIdentifier: S3_BUCKET_LOGGING_ENABLED}}
+  Ssh:
+    Type: AWS::Config::ConfigRule
+    DependsOn: Recorder
+    Properties: {Source: {Owner: AWS, SourceIdentifier: INCOMING_SSH_DISABLED}}

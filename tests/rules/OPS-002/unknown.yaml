@@ -1,0 +1,14 @@
+Parameters:
+  Replace: {Type: String}
+Conditions:
+  Rolling: !Equals [!Ref Replace, x]
+Resources:
+  MaybeReplacing: # expect: unknown
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy:
+      AutoScalingReplacingUpdate: {WillReplace: !Ref Replace}
+    Properties: {MinSize: 1, MaxSize: 2}
+  MaybeRolling: # expect: unknown
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy: !If [Rolling, {AutoScalingRollingUpdate: {MaxBatchSize: 1}}, !Ref "AWS::NoValue"]
+    Properties: {MinSize: 1, MaxSize: 2}

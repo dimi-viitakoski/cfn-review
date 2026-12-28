@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Users: {Type: "AWS::Cognito::UserPool", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  LoginCheck:
+    Type: AWS::ApiGateway::Authorizer
+    Properties:
+      Name: login
+      RestApiId: !Ref Api
+      Type: COGNITO_USER_POOLS
+      IdentitySource: method.request.header.Authorization
+      ProviderARNs: [!GetAtt Users.Arn]
+  List:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !GetAtt Api.RootResourceId
+      HttpMethod: GET
+      AuthorizationType: COGNITO_USER_POOLS
+      AuthorizerId: !Ref LoginCheck
+      Integration: {Type: MOCK}
+  # Open on purpose, next to a method with a login.
+  Health:
+    Type: AWS::ApiGateway::Method
+    Properties: {RestApiId: !Ref Api, ResourceId: !GetAtt Api.RootResourceId, HttpMethod: HEAD, AuthorizationType: NONE, Integration: {Type: MOCK}}

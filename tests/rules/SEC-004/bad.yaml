@@ -1,0 +1,53 @@
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+  Topic: {Type: "AWS::SNS::Topic"}
+
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: medium
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+          # This condition says nothing about who the service works for.
+          - Effect: Allow # expect: medium
+            Principal: {Service: [events.amazonaws.com]}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: {Bool: {"aws:SecureTransport": "true"}}
+
+  # One statement, written without a list. EventBridge is left out here, S3 is not.
+  TopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Topic]
+      PolicyDocument:
+        Statement: # expect: medium
+          Effect: Allow
+          Principal: {Service: [events.amazonaws.com, s3.amazonaws.com]}
+          Action: sns:Publish
+          Resource: !Ref Topic
+
+  # Every CloudFront distribution in the world may show these files.
+  Site: {Type: "AWS::S3::Bucket"}
+  SitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Site
+      PolicyDocument:
+        Statement: # expect: medium
+          Effect: Allow
+          Principal: {Service: cloudfront.amazonaws.com}
+          Action: s3:GetObject
+          Resource: !Sub "${Site.Arn}/*"
+  AllSourcesButOne:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref QueueForAll]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: sns.amazonaws.com}, Action: "sqs:SendMessage", Resource: "*", Condition: {StringNotEquals: {"aws:SourceAccount": "123456789012"}}} # expect: medium
+  QueueForAll: {Type: "AWS::SQS::Queue"}

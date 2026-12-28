@@ -1,0 +1,6 @@
+# Nothing goes into the image except what is listed here.
+*
+!requirements/*.txt
+!cfn_review/
+**/__pycache__/
+**/.env*

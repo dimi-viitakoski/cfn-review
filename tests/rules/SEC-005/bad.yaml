@@ -1,0 +1,41 @@
+Resources:
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {Port: 80, Protocol: HTTP, VpcId: vpc-0123456789abcdef0}
+  # Without a scheme it faces the internet.
+  Public:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1]}
+  Forwards: # expect: high
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  # A redirect that stays on HTTP.
+  StaysOnHttp: # expect: high
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTP
+      Port: 81
+      DefaultActions: [{Type: redirect, RedirectConfig: {Host: www.example.com, StatusCode: HTTP_301}}]
+  # The default is safe, but an extra rule is not.
+  Explicit:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1], Scheme: internet-facing, Type: application}
+  SafeDefault: # expect: high
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Explicit
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "403"}}]
+  Login:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref SafeDefault
+      Priority: 1
+      Conditions: [{Field: path-pattern, Values: [/login]}]
+      Actions: [{Type: forward, TargetGroupArn: !Ref Targets}]

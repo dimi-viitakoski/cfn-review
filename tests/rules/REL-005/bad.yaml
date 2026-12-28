@@ -1,0 +1,70 @@
+Resources:
+  FailedEvents: {Type: "AWS::SQS::Queue"}
+
+  FromSchedule: # expect: low
+    Type: AWS::Lambda::Function
+  # This queue only catches events that never reached the function.
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets:
+        - Id: one
+          Arn: !GetAtt FromSchedule.Arn
+          DeadLetterConfig: {Arn: !GetAtt FailedEvents.Arn}
+
+  # A bucket often names the function in a text, to avoid a circular dependency.
+  FromBucket: # expect: medium
+    Type: AWS::Lambda::Function
+    Properties: {FunctionName: example-bucket}
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:example-bucket
+
+  FromTopic: # expect: medium
+    Type: AWS::Lambda::Function
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - {Protocol: lambda, Endpoint: !GetAtt FromTopic.Arn}
+
+  FromSubscription: # expect: medium
+    Type: AWS::Lambda::Function
+  Subscription:
+    Type: AWS::SNS::Subscription
+    Properties: {Protocol: lambda, TopicArn: !Ref Topic, Endpoint: !GetAtt FromSubscription.Arn}
+
+  # Called through an alias, and its settings only cover a success.
+  ThroughAlias: # expect: low
+    Type: AWS::Lambda::Function
+  Live:
+    Type: AWS::Lambda::Alias
+    Properties: {Name: live, FunctionName: !Ref ThroughAlias, FunctionVersion: "1"}
+  OnlySuccess:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref ThroughAlias
+      Qualifier: live
+      DestinationConfig: {OnSuccess: {Destination: !GetAtt FailedEvents.Arn}}
+  Hourly:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      Targets: [{Id: one, Arn: !Ref Live}]
+
+  # A schedule and a topic: a message can be lost.
+  FromBoth: # expect: medium
+    Type: AWS::Lambda::Function
+  Weekly:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(7 days)
+      Targets: [{Id: one, Arn: !GetAtt FromBoth.Arn}]
+  AlsoSubscribed:
+    Type: AWS::SNS::Subscription
+    Properties: {Protocol: lambda, TopicArn: !Ref Topic, Endpoint: !GetAtt FromBoth.Arn}

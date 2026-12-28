@@ -1,0 +1,119 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  AppServers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  KeepCpuNearTarget:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref AppServers
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification:
+          PredefinedMetricType: ASGAverageCPUUtilization
+        TargetValue: 50
+  Scheduled:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  Morning:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties: {AutoScalingGroupName: !Ref Scheduled, DesiredCapacity: 3, Recurrence: 0 8 * * *}
+  LinkedByName:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      AutoScalingGroupName: example
+  Evening:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties: {AutoScalingGroupName: example, DesiredCapacity: 3, Recurrence: 0 8 * * *}
+  # A fixed size is a choice of its own.
+  FixedSize:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  # ECS scales this one.
+  Containers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  Capacity:
+    Type: AWS::ECS::CapacityProvider
+    Properties:
+      AutoScalingGroupProvider:
+        AutoScalingGroupArn: !Ref Containers
+        ManagedScaling: {Status: ENABLED}
+  # The Kubernetes Cluster Autoscaler scales this one.
+  Nodes:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      Tags: [{Key: !Sub "k8s.io/cluster-autoscaler/${Unset}", Value: owned, PropagateAtLaunch: true}]
+  Service:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/Service
+      MinCapacity: 1
+      MaxCapacity: 4
+  ServicePolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      ScalingTargetId: !Ref Service
+      PolicyName: cpu
+      PolicyType: TargetTrackingScaling
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: {PredefinedMetricType: ECSServiceAverageCPUUtilization}
+        TargetValue: 50
+  NamedService:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/NamedService
+      MinCapacity: 1
+      MaxCapacity: 4
+  NamedPolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/NamedService
+      PolicyName: cpu
+      PolicyType: TargetTrackingScaling
+      TargetTrackingScalingPolicyConfiguration:
+        PredefinedMetricSpecification: {PredefinedMetricType: ECSServiceAverageCPUUtilization}
+        TargetValue: 50
+  OnSchedule:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/OnSchedule
+      MinCapacity: 1
+      MaxCapacity: 4
+      ScheduledActions:
+        - ScheduledActionName: morning
+          Schedule: cron(0 8 * * ? *)
+          ScalableTargetAction: {MinCapacity: 3, MaxCapacity: 4}

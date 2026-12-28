@@ -1,0 +1,21 @@
+Resources:
+  Rolling:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        MinInstancesInService: 1
+        MaxBatchSize: 1
+    Properties:
+      MinSize: 1
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  Replacing:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    UpdatePolicy:
+      AutoScalingReplacingUpdate: {WillReplace: true}
+    Properties:
+      MinSize: 1
+      MaxSize: 2
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}

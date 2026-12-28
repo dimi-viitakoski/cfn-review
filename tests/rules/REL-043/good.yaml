@@ -1,0 +1,11 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Config:
+    Type: AWS::SageMaker::EndpointConfig
+    Properties:
+      ProductionVariants:
+        - VariantName: main
+          ModelName: example
+          InitialVariantWeight: 1
+          InstanceType: ml.m5.large
+          InitialInstanceCount: 2

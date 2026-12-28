@@ -1,0 +1,24 @@
+Resources:
+  NoGroup: # expect: low
+    Type: AWS::Lambda::Function
+
+  NoLimit: # expect: low
+    Type: AWS::Lambda::Function
+  NoLimitLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${NoLimit}"}
+
+  # The only group with a limit belongs to another function.
+  OtherName: # expect: low
+    Type: AWS::Lambda::Function
+    Properties: {FunctionName: example-a}
+  OtherLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/example-b, RetentionInDays: 30}
+
+  ChosenGroup: # expect: low
+    Type: AWS::Lambda::Function
+    Properties:
+      LoggingConfig: {LogGroup: !Ref Shared}
+  Shared:
+    Type: AWS::Logs::LogGroup

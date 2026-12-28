@@ -1,0 +1,17 @@
+Resources:
+  Recorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Properties:
+      RoleARN: arn:aws:iam::123456789012:role/example
+      RecordingGroup: # expect: medium
+        AllSupported: false
+        ResourceTypes:
+          - AWS::EC2::Instance
+  Buckets:
+    Type: AWS::Config::ConfigRule
+    DependsOn: Recorder
+    Properties: {Source: {Owner: AWS, SourceIdentifier: S3_BUCKET_LOGGING_ENABLED}}
+  Ssh:
+    Type: AWS::Config::ConfigRule
+    DependsOn: Recorder
+    Properties: {Source: {Owner: AWS, SourceIdentifier: INCOMING_SSH_DISABLED}}

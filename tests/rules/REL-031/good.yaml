@@ -1,0 +1,8 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties: {Engine: mysql, DBInstanceClass: db.t4g.micro, AllocatedStorage: "20", MasterUsername: example, ManageMasterUserPassword: true, StorageEncrypted: true}
+  Replica: {Type: "AWS::RDS::DBInstance", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {SourceDBInstanceIdentifier: !Ref Database, DBInstanceClass: db.t4g.micro}}

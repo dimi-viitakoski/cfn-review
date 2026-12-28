@@ -1,0 +1,12 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Proxy:
+    Type: AWS::RDS::DBProxy
+    Properties:
+      DBProxyName: example
+      EngineFamily: MYSQL
+      RoleArn: arn:aws:iam::123456789012:role/example
+      Auth: [{SecretArn: "arn:aws:secretsmanager:eu-west-1:123456789012:secret:example-AbCdEf"}]
+      VpcSubnetIds: [subnet-0123456789abcdef0, subnet-0123456789abcdef1]
+      RequireTLS: !Ref Choice # expect: unknown

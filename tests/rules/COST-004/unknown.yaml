@@ -1,0 +1,16 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  PassedOn: # expect: unknown
+    Type: AWS::EC2::EIP
+  MaybeUsed: # expect: unknown
+    Type: AWS::EC2::EIP
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Condition: Maybe
+    Properties: {AllocationId: !GetAtt MaybeUsed.AllocationId}
+Outputs:
+  Address:
+    Value: !GetAtt PassedOn.AllocationId

@@ -1,0 +1,10 @@
+Resources:
+  Group:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /health
+      Matcher:
+        HttpCode: 200-499 # expect: medium

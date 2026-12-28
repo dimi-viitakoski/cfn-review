@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Forgotten:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters: # expect: high
+        Public: "yes"
+  Nothing: # expect: high
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+  OtherName:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters:
+        Size: small
+        Subnets: "2" # expect: high
+  OtherValue:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters:
+        Size: huge # expect: high
+        Zones: "a,d" # expect: high
+  Network: # expect: high
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters: {Size: small}
+  # Only the file name is the same.
+  ElsewhereMaybe:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://example.s3.amazonaws.com/shared/network.yaml
+      Parameters: # expect: medium
+        Zones: a
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Example
+      VpcId: !GetAtt Network.Outputs.Vpc
+      Tags:
+        - {Key: Gateway, Value: !Sub "${Network.Outputs.GatewayId}"}

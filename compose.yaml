@@ -1,0 +1,49 @@
+# The source is mounted read-only, so code changes need no rebuild.
+services:
+  review:
+    build: { context: ., target: run }
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./cfn_review:/app/cfn_review:ro
+      - ${TEMPLATES:-.}:/work:ro
+
+  test:
+    build: { context: ., target: test }
+    image: cfn-review-test
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - .:/app:ro
+
+  # Tidies the code. The only service that may write to it.
+  format:
+    extends: { service: test }
+    profiles: [format]
+    entrypoint: ["sh", "-c", "ruff check --fix --exit-zero --silent . && ruff format ."]
+    volumes:
+      - ./cfn_review:/app/cfn_review
+      - ./tests:/app/tests
+
+  # Writes requirements/*.txt from *.in. The only service with network.
+  lock:
+    image: python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+    profiles: [lock]
+    user: "1000:1000"
+    environment: { HOME: /tmp }
+    working_dir: /requirements
+    volumes:
+      - ./requirements:/requirements
+    command:
+      - sh
+      - -c
+      - >-
+        python -m venv /tmp/venv &&
+        /tmp/venv/bin/pip install --quiet pip-tools==7.7.0 &&
+        /tmp/venv/bin/pip-compile --quiet --strip-extras --generate-hashes -o run.txt run.in &&
+        /tmp/venv/bin/pip-compile --quiet --strip-extras --generate-hashes -o test.txt test.in

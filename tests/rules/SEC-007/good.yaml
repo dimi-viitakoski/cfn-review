@@ -1,0 +1,107 @@
+Resources:
+  Files: {Type: "AWS::S3::Bucket"}
+  FilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: arn:aws:iam::123456789012:root
+            Action: s3:GetObject
+            Resource: !Sub "${Files.Arn}/*"
+          # Partly unknown, but certainly not everyone.
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: s3:PutObject
+            Resource: !Sub "${Files.Arn}/*"
+          # Everyone is refused here, which is a common and good statement.
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: !Sub "${Files.Arn}/*"
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  # The policy is accepted, but S3 lets only this account in.
+  Restricted:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicPolicy: false, RestrictPublicBuckets: true}
+  RestrictedPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Restricted
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${Restricted.Arn}/*"
+
+  Queue: {Type: "AWS::SQS::Queue"}
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: {StringEquals: {"aws:PrincipalOrgID": o-exampleorgid}}
+
+  Topic: {Type: "AWS::SNS::Topic"}
+  TopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Topic]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref Topic
+            Condition: {StringEquals: {"aws:SourceAccount": "123456789012"}}
+
+  # Everyone in one organisation, and a function with its own address: checkov looks at that one.
+  Function: {Type: "AWS::Lambda::Function", Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}}}
+  Colleagues: {Type: "AWS::Lambda::Permission", Properties: {FunctionName: !Ref Function, Action: "lambda:InvokeFunction", Principal: "*", PrincipalOrgID: o-example1234}}
+  Visitors: {Type: "AWS::Lambda::Permission", Properties: {FunctionName: !Ref Function, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE}}
+
+  # Nobody may delete backups. That is a Deny, not an open door.
+  Vault:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: example
+      AccessPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Deny, Principal: "*", Action: "backup:DeleteRecoveryPoint", Resource: "*"}
+  # Asks for a login itself, as AWS recommends.
+  Search:
+    Type: AWS::OpenSearchService::Domain
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AdvancedSecurityOptions: {Enabled: true, MasterUserOptions: {MasterUserARN: "arn:aws:iam::123456789012:role/example"}}
+      AccessPolicies:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {AWS: "*"}, Action: "es:ESHttp*", Resource: "*"}
+  RefusesAllButOne:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref QueueForOne]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: "*", Action: "sqs:*", Resource: "*"}
+          - {Effect: Deny, NotPrincipal: {AWS: "arn:aws:iam::123456789012:root"}, Action: "sqs:*", Resource: "*"}
+  QueueForOne: {Type: "AWS::SQS::Queue"}

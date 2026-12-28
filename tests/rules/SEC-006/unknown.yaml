@@ -1,0 +1,28 @@
+Parameters:
+  SubnetA: {Type: String}
+  Subnets: {Type: "List<AWS::EC2::Subnet::Id>"}
+  VpcId: {Type: String}
+Resources:
+  InExistingVpc:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref VpcId, CidrBlock: 10.0.0.0/24}
+  FromParameters:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: the whole list is a parameter
+      SubnetIds: !Ref Subnets # expect: unknown
+  FromOneParameter:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: one subnet is a parameter
+      SubnetIds: [!Ref SubnetA] # expect: unknown
+  FromAnId:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: a subnet that exists already
+      SubnetIds: [subnet-0123456789abcdef0] # expect: unknown
+  MainRouteTable:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: follows the main route table of an existing VPC
+      SubnetIds: [!Ref InExistingVpc] # expect: unknown

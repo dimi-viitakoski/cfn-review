@@ -1,0 +1,18 @@
+Parameters:
+  Image: {Type: "AWS::EC2::Image::Id", Default: ami-0123456789abcdef0}
+Mappings:
+  Images:
+    eu-west-1: {Id: ami-0123456789abcdef0}
+    eu-north-1: {Id: ami-0123456789abcdef1}
+Resources:
+  Newest:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t4g.micro
+      ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}"
+  FromParameter:
+    Type: AWS::EC2::Instance
+    Properties: {InstanceType: t4g.micro, ImageId: !Ref Image}
+  FromMap:
+    Type: AWS::EC2::Instance
+    Properties: {InstanceType: t4g.micro, ImageId: !FindInMap [Images, !Ref "AWS::Region", Id]}

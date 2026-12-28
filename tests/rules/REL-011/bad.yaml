@@ -1,0 +1,36 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC", Properties: {CidrBlock: 10.0.0.0/16}}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  PublicTable: {Type: "AWS::EC2::RouteTable", Properties: {VpcId: !Ref Vpc}}
+  RouteToInternet: # expect: medium
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  Subnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24}}
+  Address: {Type: "AWS::EC2::EIP", Properties: {Domain: vpc}}
+  Nat: # expect: medium
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref Subnet, AllocationId: !GetAtt Address.AllocationId}
+  Server: {Type: "AWS::EC2::Instance", Properties: {SubnetId: !Ref Subnet}}
+  ServerAddress: # expect: medium
+    Type: AWS::EC2::EIP
+    Properties: {InstanceId: !Ref Server}
+
+  Group: {Type: "AWS::ElasticLoadBalancingV2::TargetGroup"}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties: {DefaultActions: [{Type: forward, TargetGroupArn: !Ref Group}]}
+  Service: # expect: medium
+    Type: AWS::ECS::Service
+    Properties: {LoadBalancers: [{TargetGroupArn: !Ref Group, ContainerName: web, ContainerPort: 80}]}
+
+  Api: {Type: "AWS::ApiGateway::RestApi"}
+  GetOrders: {Type: "AWS::ApiGateway::Method", Properties: {RestApiId: !Ref Api, HttpMethod: GET}}
+  AddOrder: {Type: "AWS::ApiGateway::Method", Properties: {RestApiId: !Ref Api, HttpMethod: POST}}
+  # Waits for one method, so the other may be missing in what is deployed.
+  Deployment: # expect: medium
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: [GetOrders]
+    Properties: {RestApiId: !Ref Api}

@@ -1,0 +1,36 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  Internet:
+    Type: AWS::EC2::InternetGateway
+  PublicTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  ToInternet:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PublicTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Internet
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24}
+  PublicLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.1.0/24}
+
+  # One public subnet is enough, even next to one that can't be read.
+  Mixed:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: one private, one public, one unknown
+      SubnetIds: [!Ref PrivateSubnet, !Ref Unset, !GetAtt PublicSubnet.SubnetId] # expect: high
+  Db:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: mysql, DBSubnetGroupName: !Ref Mixed}

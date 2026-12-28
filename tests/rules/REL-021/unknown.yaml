@@ -1,0 +1,7 @@
+Parameters:
+  Days: {Type: Number}
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      BackupRetentionPeriod: !Ref Days # expect: unknown

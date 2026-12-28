@@ -1,0 +1,10 @@
+Parameters:
+  StopFailures: {Type: String}
+Resources:
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker:
+          Enable: !Ref StopFailures # expect: unknown
+          Rollback: true

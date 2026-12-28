@@ -1,0 +1,22 @@
+# The template that good.yaml, bad.yaml and unknown.yaml share.
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Size: {Type: String, AllowedValues: [small, large]}
+  Zones: {Type: CommaDelimitedList, Default: "a,b", AllowedValues: [a, b, c]}
+  Public: {Type: String, Default: "no"}
+Conditions:
+  IsPublic: !Equals [!Ref Public, "yes"]
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      Tags:
+        - {Key: Size, Value: !Ref Size}
+        - {Key: Zones, Value: !Select [0, !Ref Zones]}
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Condition: IsPublic
+Outputs:
+  VpcId: {Value: !Ref Vpc}
+  GatewayId: {Condition: IsPublic, Value: !Ref Gateway}

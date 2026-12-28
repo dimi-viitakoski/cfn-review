@@ -1,0 +1,13 @@
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      BackupRetentionPeriod: 0 # expect: high
+  Warehouse:
+    Type: AWS::Redshift::Cluster
+    Properties:
+      AutomatedSnapshotRetentionPeriod: 0 # expect: high
+  # Fine: one day is the default.
+  Default:
+    Type: AWS::Redshift::Cluster
+    Properties: {DBName: example}

@@ -1,0 +1,12 @@
+Parameters:
+  Stage: {Type: String}
+Resources:
+  Work: {Type: "AWS::Lambda::Function", Properties: {FunctionName: !Sub "example-${Stage}"}}
+  MaybeTheSame:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: example-live # expect: unknown

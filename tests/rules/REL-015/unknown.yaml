@@ -1,0 +1,13 @@
+Parameters:
+  Extra: {Type: String}
+Resources:
+  Key: {Type: "AWS::KMS::Key"}
+  Jobs: {Type: "AWS::SQS::Queue", Properties: {KmsMasterKeyId: !Ref Key}}
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      ManagedPolicyArns: [!Ref Extra]
+      Policies:
+        - PolicyName: read
+          PolicyDocument:
+            Statement: [{Effect: Allow, Action: "sqs:ReceiveMessage", Resource: !GetAtt Jobs.Arn}] # expect: unknown

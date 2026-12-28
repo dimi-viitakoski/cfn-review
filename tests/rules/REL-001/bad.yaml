@@ -1,0 +1,40 @@
+Parameters:
+  Zone: {Type: String, Default: eu-west-1a}
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  FirstA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: !Select [0, !GetAZs ""]}
+  FirstB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: !Select [0, !GetAZs {Ref: "AWS::Region"}]}
+  AnyZone:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc}
+
+  SameZone:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref FirstA, !Ref FirstB] # expect: medium
+  OneSubnet:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref AnyZone] # expect: medium
+  SameSubnetTwice:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [subnet-0123456789abcdef0, subnet-0123456789abcdef0] # expect: medium
+  OneZone:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      AvailabilityZones: [!Ref Zone] # expect: medium
+  Refused:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      SubnetIds: [!Ref FirstA, !Ref FirstB] # expect: high
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [subnet-0123456789abcdef0] # expect: medium

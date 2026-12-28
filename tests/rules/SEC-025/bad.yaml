@@ -1,0 +1,13 @@
+Resources:
+  Search:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      DomainName: example
+      EBSOptions: {EBSEnabled: true, VolumeType: gp3, VolumeSize: 10}
+      NodeToNodeEncryptionOptions:
+        Enabled: false # expect: low
+  Default: # expect: low
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      DomainName: example
+      EBSOptions: {EBSEnabled: true, VolumeType: gp3, VolumeSize: 10}

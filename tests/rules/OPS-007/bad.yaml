@@ -1,0 +1,27 @@
+Resources:
+  TrailLogs: {Type: "AWS::Logs::LogGroup"}
+  OtherLogs: {Type: "AWS::Logs::LogGroup"}
+  Trail: {Type: "AWS::CloudTrail::Trail", Properties: {CloudWatchLogsLogGroupArn: !GetAtt TrailLogs.Arn}}
+  Logins:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref OtherLogs # expect: medium
+      FilterPattern: '{ $.eventName = "ConsoleLogin" }'
+      MetricTransformations:
+        - MetricNamespace: Example/Audit
+          MetricName: RootLogin
+          MetricValue: "1"
+  Root:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref TrailLogs
+      FilterPattern: '{ $.userIdentity.type = "root" }' # expect: medium
+      MetricTransformations:
+        - MetricNamespace: Example/Audit
+          MetricName: Root
+          MetricValue: "1"
+  Alarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      MetricName: Root
+      Namespace: Example/Security # expect: medium

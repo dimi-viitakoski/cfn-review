@@ -1,0 +1,15 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  # Internet-facing is the default.
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Subnets:
+        - !Ref PrivateSubnet # expect: high
+  Mapped:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      SubnetMappings:
+        - SubnetId: !Ref PrivateSubnet # expect: high

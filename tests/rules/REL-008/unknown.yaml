@@ -1,0 +1,17 @@
+Parameters:
+  Scheme: {Type: String}
+  Subnet: {Type: "AWS::EC2::Subnet::Id"}
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  First:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: !Ref Scheme
+      Subnets:
+        - !Ref PrivateSubnet # expect: unknown
+  Second:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Subnets:
+        - !Ref Subnet # expect: unknown

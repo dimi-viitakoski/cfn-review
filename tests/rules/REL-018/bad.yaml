@@ -1,0 +1,15 @@
+Resources:
+  FailedOrders: {Type: "AWS::SQS::Queue"}
+  Orders: {Type: "AWS::SQS::Queue", Properties: {RedrivePolicy: {deadLetterTargetArn: !GetAtt FailedOrders.Arn, maxReceiveCount: 5}}}
+  # The role may read both, but only a mapping makes a function read.
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "sqs:*", Resource: [!GetAtt Orders.Arn, !GetAtt FailedOrders.Arn]}]}}]
+  Worker: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt Role.Arn}}
+  FromQueue:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt FailedOrders.Arn # expect: high

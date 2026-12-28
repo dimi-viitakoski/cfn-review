@@ -1,0 +1,7 @@
+Resources:
+  Devices:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Action: "iot:*", Resource: "*"} # expect: high

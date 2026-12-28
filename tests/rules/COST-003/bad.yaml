@@ -1,0 +1,18 @@
+Resources:
+  NoRules:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: {Status: Enabled} # expect: low
+
+  # One rule is switched off, one is only for current files, and one only moves old versions.
+  OtherRules:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled # expect: low
+      LifecycleConfiguration:
+        Rules:
+          - {Status: Disabled, NoncurrentVersionExpiration: {NoncurrentDays: 30}}
+          - {Status: Enabled, ExpirationInDays: 365}
+          - Status: Enabled
+            NoncurrentVersionTransitions: [{StorageClass: GLACIER, TransitionInDays: 30}]

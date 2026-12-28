@@ -1,0 +1,29 @@
+Resources:
+  # The code writes back to the bucket that starts it.
+  Photos:
+    Type: AWS::S3::Bucket
+    Properties:
+      NotificationConfiguration: {LambdaConfigurations: [{Event: "s3:ObjectCreated:*", Function: !GetAtt Resize.Arn}]}
+  Resize: # expect: high
+    Type: AWS::Lambda::Function
+    Properties:
+      Code: {ZipFile: "def handler(event, context): s3.put_object(Bucket=event['bucket'], Key='x')"}
+  # Around through a topic and a queue.
+  Topic: {Type: "AWS::SNS::Topic", Properties: {Subscription: [{Protocol: sqs, Endpoint: !GetAtt Jobs.Arn}]}}
+  Jobs: {Type: "AWS::SQS::Queue"}
+  FromJobs: {Type: "AWS::Lambda::EventSourceMapping", Properties: {EventSourceArn: !GetAtt Jobs.Arn, FunctionName: !Ref Worker}}
+  Worker: # expect: high
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {TOPIC: !Ref Topic}}
+      Code: {ZipFile: "def handler(event, context): sns.publish(TopicArn=TOPIC, Message='again')"}
+  # The code isn't here, but the role is for writing to the same table.
+  Orders: {Type: "AWS::DynamoDB::Table", Properties: {StreamSpecification: {StreamViewType: KEYS_ONLY}}}
+  FromOrders: {Type: "AWS::Lambda::EventSourceMapping", Properties: {EventSourceArn: !GetAtt Orders.StreamArn, FunctionName: !Ref Count}}
+  CountRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "dynamodb:UpdateItem", Resource: !GetAtt Orders.Arn}]}}]
+  Count: # expect: medium
+    Type: AWS::Lambda::Function
+    Properties: {Role: !GetAtt CountRole.Arn, Code: {S3Bucket: example, S3Key: count.zip}}

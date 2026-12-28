@@ -1,0 +1,9 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Firewall: # expect: unknown
+    Type: AWS::WAFv2::WebACL
+    Condition: Live
+    Properties: {DefaultAction: {Allow: {}}}

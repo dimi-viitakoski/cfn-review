@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: A web application with deliberate design problems for testing the reviewer
+Parameters:
+  VpcId: {Type: "AWS::EC2::VPC::Id"}
+  SubnetA: {Type: "AWS::EC2::Subnet::Id"}
+  SubnetB: {Type: "AWS::EC2::Subnet::Id"}
+Resources:
+  WebSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: opened wide to make it work
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0}
+
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Subnets: [!Ref SubnetA, !Ref SubnetB]
+      SecurityGroups: [!GetAtt WebSg.GroupId]
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {VpcId: !Ref VpcId, Protocol: HTTP, Port: 80}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - {Type: forward, TargetGroupArn: !Ref Targets}
+
+  Web:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 2
+      MaxSize: 6
+      VPCZoneIdentifier: [!Ref SubnetA, !Ref SubnetB]
+      TargetGroupARNs: [!Ref Targets]
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}

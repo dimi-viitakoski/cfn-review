@@ -1,0 +1,8 @@
+Resources:
+  Nat: # expect: info
+    Type: AWS::EC2::NatGateway
+  # Both named in the same finding.
+  Database:
+    Type: AWS::RDS::DBInstance
+  Office:
+    Type: AWS::EC2::VPNConnection

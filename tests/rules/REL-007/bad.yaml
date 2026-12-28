@@ -1,0 +1,78 @@
+Resources:
+  BalancerGroup: {Type: "AWS::EC2::SecurityGroup"}
+  OtherGroup: {Type: "AWS::EC2::SecurityGroup"}
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {SecurityGroups: [!Ref BalancerGroup], Subnets: [!Ref PublicA]}
+  PublicA: {Type: "AWS::EC2::Subnet", Properties: {CidrBlock: 10.0.0.0/24}}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref WrongPort}]
+  SecondRule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref Listener
+      Actions:
+        - Type: forward
+          ForwardConfig:
+            TargetGroups: [{TargetGroupArn: !Ref WrongSource}, {TargetGroupArn: !Ref OnlyHealth}, {TargetGroupArn: !Ref Containers}]
+
+  # The servers open 80, but the application is on 8080.
+  WrongPort:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 8080 # expect: high
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties: {LaunchTemplateData: {SecurityGroupIds: [!Ref ServerGroup]}}
+  Servers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      LaunchTemplate: {LaunchTemplateId: !Ref Launch}
+      TargetGroupARNs: [!Ref WrongPort]
+  ServerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref BalancerGroup}
+
+  # The port is right, but only for others: another group and another part of the network.
+  WrongSource:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 8080 # expect: high
+      Targets: [{Id: !Ref Server}]
+  Server:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref SingleGroup]}
+  SingleGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref OtherGroup}
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 192.168.0.0/16}
+
+  # Visitors get in, but the health check knocks on another port.
+  OnlyHealth:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 80
+      HealthCheckPort: "9000" # expect: high
+      Targets: [{Id: !Ref Second}]
+  Second:
+    Type: AWS::EC2::Instance
+    Properties: {NetworkInterfaces: [{DeviceIndex: "0", GroupSet: [!Ref ServerGroup]}]}
+
+  Containers:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 80 # expect: high
+      TargetType: ip
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      LoadBalancers: [{ContainerName: web, ContainerPort: 3000, TargetGroupArn: !Ref Containers}]
+      NetworkConfiguration:
+        AwsvpcConfiguration: {Subnets: [!Ref PublicA], SecurityGroups: [!Ref ServerGroup]}

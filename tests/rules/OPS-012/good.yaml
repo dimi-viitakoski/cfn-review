@@ -1,0 +1,11 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Move:
+    Type: AWS::DMS::ReplicationTask
+    Properties:
+      MigrationType: full-load
+      ReplicationInstanceArn: arn:aws:dms:eu-west-1:123456789012:rep:EXAMPLE
+      SourceEndpointArn: arn:aws:dms:eu-west-1:123456789012:endpoint:SOURCE
+      TargetEndpointArn: arn:aws:dms:eu-west-1:123456789012:endpoint:TARGET
+      TableMappings: '{"rules": []}'
+      ReplicationTaskSettings: '{"Logging": {"EnableLogging": true}}'

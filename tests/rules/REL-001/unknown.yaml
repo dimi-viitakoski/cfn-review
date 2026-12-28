@@ -1,0 +1,58 @@
+Parameters:
+  Unset: {Type: String}
+  Subnets: {Type: "List<AWS::EC2::Subnet::Id>"}
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  First:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: !Select [0, !GetAZs ""]}
+  ByName:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: eu-west-1a}
+  AnyZone:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc}
+
+  WholeList:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: !Ref Subnets # expect: unknown
+  OneUnknownItem: # it may even be a list
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref Unset] # expect: unknown
+  KnownAndUnknown:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref First, !Ref Unset] # expect: unknown
+  ZoneNotSet:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      SubnetIds: [!Ref First, !Ref AnyZone] # expect: unknown
+  WrittenDifferently:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      SubnetIds: [!Ref First, !Ref ByName] # expect: unknown
+  # One item can still hold several subnets.
+  NetworkStack: {Type: "AWS::CloudFormation::Stack"}
+  StackOutput:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!GetAtt NetworkStack.Outputs.Subnets] # expect: unknown
+  OneText:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: ["subnet-0123456789abcdef0,subnet-0123456789abcdef1"] # expect: unknown
+  NotEvenText:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [[!Ref First]] # expect: unknown
+  UnknownZone:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      AvailabilityZones: [!Ref Unset] # expect: unknown
+  # The same placeholder twice can become two subnets.
+  Placeholders:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      SubnetIds: [subnet-xxx, subnet-xxx] # expect: unknown

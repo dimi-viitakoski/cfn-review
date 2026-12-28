@@ -1,0 +1,8 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Api:
+    Type: AWS::AppSync::GraphQLApi
+    Properties:
+      Name: example
+      AuthenticationType: !Ref Choice # expect: unknown

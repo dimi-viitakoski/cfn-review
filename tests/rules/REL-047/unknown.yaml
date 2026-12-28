@@ -1,0 +1,8 @@
+Parameters:
+  Names: {Type: CommaDelimitedList}
+Resources:
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Aliases: !Ref Names # expect: unknown

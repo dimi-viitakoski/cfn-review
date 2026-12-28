@@ -1,0 +1,4 @@
+Resources:
+  Forgotten: {Type: "AWS::Glue::Job"} # expect: low
+  Load: {Type: "AWS::Glue::Job"}
+  Nightly: {Type: "AWS::Glue::Trigger", Properties: {Type: SCHEDULED, Schedule: "cron(0 3 * * ? *)", Actions: [{JobName: !Ref Load}]}} # expect: medium

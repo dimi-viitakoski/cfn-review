@@ -1,0 +1,88 @@
+Resources:
+  Report: {Type: "AWS::Lambda::Function"}
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets:
+        - {Id: report, Arn: !GetAtt Report.Arn} # expect: high
+  Resize: {Type: "AWS::Lambda::Function"}
+  Uploads:
+    Type: AWS::S3::Bucket
+    Properties:
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - {Event: "s3:ObjectCreated:*", Function: !GetAtt Resize.Arn} # expect: high
+  # The permission is for another service.
+  AllowSomethingElse:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Resize, Action: "lambda:InvokeFunction", Principal: sns.amazonaws.com}
+  Topic: {Type: "AWS::SNS::Topic"}
+  ToReport:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref Topic
+      Protocol: lambda
+      Endpoint: !GetAtt Report.Arn # expect: high
+  # The other services that need a permission.
+  Shop: {Type: "AWS::Lambda::Function"}
+  Orders:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      Integration:
+        Type: AWS_PROXY
+        Uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Shop.Arn}/invocations" # expect: high
+  Login:
+    Type: AWS::ApiGateway::Authorizer
+    Properties:
+      AuthorizerUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Shop.Arn}/invocations" # expect: high
+  NewerApi:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt Shop.Arn} # expect: high
+  Behind:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      TargetType: lambda
+      Targets:
+        - Id: !GetAtt Shop.Arn # expect: high
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      LambdaConfig:
+        PreSignUp: !GetAtt Shop.Arn # expect: high
+        PreTokenGenerationConfig:
+          LambdaVersion: V2_0
+          LambdaArn: !GetAtt Shop.Arn # expect: high
+  Rotation:
+    Type: AWS::SecretsManager::RotationSchedule
+    Properties: {RotationLambdaARN: !GetAtt Shop.Arn} # expect: high
+  Errors:
+    Type: AWS::Logs::SubscriptionFilter
+    Properties: {DestinationArn: !GetAtt Shop.Arn} # expect: high
+  Judge:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      Source: {Owner: CUSTOM_LAMBDA, SourceIdentifier: !GetAtt Shop.Arn} # expect: high
+  Sensor:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      TopicRulePayload:
+        Actions:
+          - Lambda: {FunctionArn: !GetAtt Shop.Arn} # expect: high
+  # Fine: a role allows it, the older name of a service, and an API that calls something else.
+  WithRole:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Shop.Arn
+      CredentialsArn: arn:aws:iam::123456789012:role/example
+  Reader: {Type: "AWS::Lambda::Function"}
+  AllowLogs:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Reader, Action: "lambda:InvokeFunction", Principal: !Sub "logs.${AWS::Region}.amazonaws.com"}
+  ToReader:
+    Type: AWS::Logs::SubscriptionFilter
+    Properties: {DestinationArn: !GetAtt Reader.Arn}
+  Elsewhere:
+    Type: AWS::ApiGateway::Method
+    Properties: {Integration: {Type: HTTP_PROXY, Uri: "https://example.com"}}

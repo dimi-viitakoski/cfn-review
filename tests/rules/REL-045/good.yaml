@@ -1,0 +1,34 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC", Properties: {CidrBlock: 10.0.0.0/16}}
+  Web:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: visitors
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  # A rule of its own opens port 80, and only for CloudFront.
+  AlsoPlain:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref Web, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourcePrefixListId: pl-12345678}
+  Shop: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer", Properties: {SecurityGroups: [!Ref Web], Subnets: [subnet-12345678, subnet-23456789]}}
+  Plain:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Shop
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "200"}}]
+  # Without a security group of its own, or with one from outside, nobody can tell.
+  Elsewhere: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer", Properties: {SecurityGroups: [sg-12345678], Subnets: [subnet-12345678, subnet-23456789]}}
+  Other:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Elsewhere
+      Port: 8080
+      Protocol: HTTP
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "200"}}]

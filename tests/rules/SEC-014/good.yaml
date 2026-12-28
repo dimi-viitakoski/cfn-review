@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Firewall:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: example, SampledRequestsEnabled: true}
+      Rules:
+        - Name: core
+          Priority: 0
+          OverrideAction:
+            None: {}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: core
+            SampledRequestsEnabled: true
+  # Lets nobody in.
+  Closed: {Type: "AWS::WAFv2::WebACL", Properties: {Scope: REGIONAL, DefaultAction: {Block: {}}, VisibilityConfig: {CloudWatchMetricsEnabled: true, MetricName: example, SampledRequestsEnabled: true}}}

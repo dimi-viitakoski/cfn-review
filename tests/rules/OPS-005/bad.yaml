@@ -1,0 +1,5 @@
+Resources:
+  Silent: {Type: "AWS::CloudWatch::Alarm"} # expect: medium
+  Topic: {Type: "AWS::SNS::Topic"}
+  TurnedOff: {Type: "AWS::CloudWatch::Alarm", Properties: {ActionsEnabled: false, AlarmActions: [!Ref Topic]}} # expect: medium
+  Empty: {Type: "AWS::CloudWatch::Alarm", Properties: {AlarmActions: []}} # expect: medium

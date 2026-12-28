@@ -1,0 +1,27 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Sg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the deciding value is missing
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: !Ref Unset} # expect: unknown
+        - {IpProtocol: !Ref Unset, FromPort: 3306, ToPort: 3306, CidrIp: 0.0.0.0/0} # expect: unknown
+        - {IpProtocol: tcp, FromPort: 0, ToPort: !Ref Unset, CidrIp: 0.0.0.0/0} # expect: unknown
+        - {IpProtocol: tcp, CidrIp: 0.0.0.0/0} # expect: unknown
+        - !If [Maybe, {IpProtocol: "-1", CidrIp: 0.0.0.0/0}, !Ref AWS::NoValue] # expect: unknown
+  AllUnknown:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the whole list is missing
+      SecurityGroupIngress: !ImportValue rules # expect: unknown
+  MaybeSg:
+    Type: AWS::EC2::SecurityGroup
+    Condition: Maybe
+    Properties:
+      GroupDescription: may not be created
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: 0.0.0.0/0} # expect: unknown

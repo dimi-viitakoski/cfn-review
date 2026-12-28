@@ -1,0 +1,16 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  TrailLogs: {Type: "AWS::Logs::LogGroup"}
+  Root:
+    Type: AWS::Logs::MetricFilter
+    Condition: Live
+    Properties:
+      LogGroupName: !Ref TrailLogs
+      FilterPattern: '{ $.userIdentity.type = "root" }' # expect: unknown
+      MetricTransformations:
+        - MetricNamespace: Example/Audit
+          MetricName: RootLogin
+          MetricValue: "1"

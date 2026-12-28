@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Website:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      WebsiteConfiguration: {IndexDocument: index.html}
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+          # Only one folder, and one that is off.
+          - {Id: previews, Status: Enabled, Prefix: previews/, ExpirationInDays: 7}
+          - {Id: off, Status: Disabled, ExpirationInDays: 7}
+  # Not a website: files may expire here.
+  Uploads: {Type: "AWS::S3::Bucket", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {LifecycleConfiguration: {Rules: [{Status: Enabled, ExpirationInDays: 7}]}}}

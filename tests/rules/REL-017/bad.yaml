@@ -1,0 +1,29 @@
+Resources:
+  Website: {Type: "AWS::S3::Bucket", Properties: {BucketName: example-website}}
+  Backup: {Type: "AWS::S3::Bucket"}
+  ByName:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Website
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: arn:aws:s3:::example-old-website/* # expect: high
+          - Effect: Allow
+            Principal: {Service: logging.s3.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "${Backup.Arn}/*" # expect: high
+  Orders: {Type: "AWS::SQS::Queue"}
+  Lost: {Type: "AWS::SQS::Queue"}
+  OrdersPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Orders]
+      PolicyDocument:
+        Statement:
+          Effect: Allow
+          Principal: {Service: sns.amazonaws.com}
+          Action: sqs:SendMessage
+          Resource: !GetAtt Lost.Arn # expect: high

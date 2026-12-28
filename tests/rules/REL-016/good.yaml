@@ -1,0 +1,154 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Key:
+    Type: AWS::KMS::Key
+    Properties:
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"}, Action: "kms:*", Resource: "*"}
+          - Effect: Allow
+            Principal: {Service: [sns.amazonaws.com, cloudwatch.amazonaws.com]}
+            Action: ["kms:GenerateDataKey*", "kms:Decrypt"]
+            Resource: "*"
+  NewOrders: {Type: "AWS::SNS::Topic"}
+  Orders:
+    Type: AWS::SQS::Queue
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {MessageRetentionPeriod: 86400, KmsMasterKeyId: !Ref Key}
+  OrdersPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Orders]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt Orders.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref NewOrders
+  Subscription:
+    Type: AWS::SNS::Subscription
+    Properties: {TopicArn: !Ref NewOrders, Protocol: sqs, Endpoint: !GetAtt Orders.Arn}
+  # A key with a policy for CloudWatch, and a topic without encryption.
+  Pager: {Type: "AWS::SNS::Topic", Properties: {KmsMasterKeyId: !GetAtt Key.Arn}}
+  Errors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions: [{Name: QueueName, Value: !GetAtt Orders.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 600
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Pager, !Ref NewOrders]
+  TrailFiles: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  TrailPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TrailFiles
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: cloudtrail.amazonaws.com}, Action: "s3:GetBucketAcl", Resource: !GetAtt TrailFiles.Arn}
+          - Effect: Allow
+            Principal: {Service: cloudtrail.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${TrailFiles}/audit/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/example"
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn: TrailPolicy
+    Properties: {TrailName: example, S3BucketName: !Ref TrailFiles, S3KeyPrefix: audit, IsLogging: true}
+  Pages: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  PagesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Pages
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${Pages.Arn}/*"
+            Condition: {StringEquals: {"aws:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}"}}
+  Access:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig: {Name: example, OriginAccessControlOriginType: s3, SigningBehavior: always, SigningProtocol: sigv4}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Origins:
+          - Id: pages
+            DomainName: !GetAtt Pages.RegionalDomainName
+            OriginAccessControlId: !GetAtt Access.Id
+            S3OriginConfig: {OriginAccessIdentity: ""}
+        DefaultCacheBehavior:
+          TargetOriginId: pages
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+
+  # Access logs: both buckets have a policy for them.
+  AccessLogs: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  AccessLogsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AccessLogs
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: logging.s3.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "${AccessLogs.Arn}/files/*"
+            Condition: {ArnLike: {"aws:SourceArn": !GetAtt Logged.Arn}}
+  Logged:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LoggingConfiguration: {DestinationBucketName: !Ref AccessLogs, LogFilePrefix: files/}
+  # The same name in the bucket and in the policy, although it isn't known here.
+  NamedLogs:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: {BucketName: !Sub "example-logs-${AWS::Region}-${AWS::AccountId}"}
+  NamedLogsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref NamedLogs
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: logging.s3.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::example-logs-${AWS::Region}-${AWS::AccountId}/*"
+  LoggedByName:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LoggingConfiguration: {DestinationBucketName: !Ref NamedLogs}
+  LoggedElsewhere:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LoggingConfiguration: {DestinationBucketName: example-logs-elsewhere}

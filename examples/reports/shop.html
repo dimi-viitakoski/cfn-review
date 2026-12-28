@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review of shop</title>
+<style>
+:root { color-scheme: light dark; --page: #f7f7f5; --card: #fff; --ink: #1d1d1b; --soft: #6b6b66;
+  --title: #1d1d1b;
+  --line: #e2e2dc; --base: #bdbdb4; --code: #f7f7f5; --frame: #cfcfc6; --head: #eeeee9;
+  --hover: #e3efe9; --link: #03724a;
+  --critical: #c4302b; --high: #cf6527; --medium: #a87a08; --low: #83837b; --info: #83837b;
+  --new: #a3470f; }
+@media (prefers-color-scheme: dark) { :root { --page: #161615; --card: #1f1f1d; --ink: #c8c8c2;
+  --title: #fff; --soft: #9c9c95; --line: #34342f; --base: #54544c; --code: #121211;
+  --frame: #46463f;
+  --head: #2b2b28; --hover: #22372e; --link: #2fb98a;
+  --critical: #e5534b; --high: #fb923c; --medium: #e3b341; --low: #8f8f87; --info: #8f8f87;
+  --new: #fb923c; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 60rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: 1.75rem; margin: 0 0 .25rem; } h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; } p { margin: .35rem 0; }
+h1, h2, h3, th, strong, summary, .verdict, .number { color: var(--title); }
+a { color: var(--link); } .soft { color: var(--soft); }
+.card, details { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 1rem 1.25rem; margin: .75rem 0; }
+h3.level { font-size: 1.05rem; margin: 1.75rem 0 .6rem; scroll-margin-top: 1rem; }
+h3.level .soft { font-size: .9rem; font-weight: 400; margin-left: .5rem; }
+.result { border-left-width: 4px; padding: 1.25rem 1.5rem; }
+.verdict { font-size: 1.5rem; font-weight: 650; line-height: 1.3; margin: 0; }
+.levels { list-style: none; margin: 1.1rem 0 0; padding: 0; }
+.levels li { display: grid; grid-template-columns: 6.5rem minmax(4rem, 1fr) 2.5rem minmax(0, 24rem);
+  gap: 0 .75rem; align-items: center; padding: .45rem 0; border-top: 1px solid var(--line); }
+.levels a { color: inherit; text-decoration: none; } .levels a:hover { text-decoration: underline; }
+.levels .icon { margin-right: .35rem; }
+.bar { display: block; height: .6rem; border-radius: 0 4px 4px 0; }
+.number { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.levels .soft { font-size: .9rem; padding-left: 1rem; }
+.none, .none .number, .levels .none .icon { color: var(--soft); font-weight: 400; }
+.first { list-style: none; counter-reset: first; padding: 0; margin: .75rem 0; }
+.first li { counter-increment: first; display: grid; grid-template-columns: 1.9rem minmax(0, 1fr);
+  padding: .9rem 1.25rem; } .first li + li { border-top: 1px solid var(--line); margin: 0; }
+.first li::before { content: counter(first); color: var(--soft); font-size: 1.08rem;
+  line-height: 1.35; }
+.first a { font-size: 1.08rem; font-weight: 600; line-height: 1.35; }
+.first .icon { width: auto; margin-right: .2rem; }
+.first p { margin: .15rem 0 0; } .first p.soft { font-size: .9rem; }
+.two { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+.two .card { margin: 0; } .two h3 { margin-top: 0; }
+.grid { margin-top: .6rem; } .grid tr:last-child > * { border-bottom: 0; }
+.grid th { font-weight: 500; } .grid .n { width: 2rem; padding-right: 0; text-align: center;
+  font-variant-numeric: tabular-nums; } .grid small { display: block; color: var(--soft); }
+.icon { display: inline-block; width: 1.2em; text-align: center; font-style: normal; }
+table { border-collapse: collapse; width: 100%; } th { text-align: left; font-weight: 600; }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .5rem .4rem 0; vertical-align: top; }
+summary { cursor: pointer; font-weight: 600; } summary .soft { font-weight: 400; }
+.fold { padding: 0; overflow: clip; } .finding { border-left-width: 4px; }
+.fold > :not(summary) { margin-left: 1.25rem; margin-right: 1.25rem; }
+.part { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0 1.25rem;
+  padding-top: 1.1rem; scroll-margin-top: 5rem; }
+.part:last-child { padding-bottom: 1.2rem; }
+.part h3 { margin: 0; color: var(--soft); font-size: .93rem; font-weight: 500; line-height: 1.65; }
+.part p { margin: 0; } .part pre { margin: .15rem 0 0; }
+.fold > summary { display: grid; grid-template-columns: 1fr auto; padding: .8rem 1.25rem;
+  font-size: 1.08rem; line-height: 1.35; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .icon { width: auto; text-align: left; }
+.finding > summary { grid-template-columns: 1.9rem 1fr auto; }
+.finding > summary .soft { grid-column: 2; }
+.fold > summary .soft { font-size: .9rem; margin-top: .1rem; }
+.fold > summary::after { content: ""; grid-column: -2; grid-row: 1; width: .5rem; height: .5rem;
+  margin: .35rem .2rem 0 1rem; border: solid var(--soft); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); }
+.fold[open] > summary { background: var(--head); border-bottom: 1px solid var(--line); }
+.fold[open] > summary::after { transform: rotate(-135deg); margin-top: .6rem; }
+.fold > summary:hover { background: var(--hover); }
+.fold > .about { color: var(--soft); margin-top: 1rem; margin-bottom: 0; }
+.fold > .about + div, .fold > summary + div:not(.part) { padding: .4rem 0 .5rem; }
+.new { color: var(--new); } .fixed { color: var(--link); }
+.step .new, .step .fixed { display: inline-block; width: 3.5rem; }
+.item { border-bottom: 1px solid var(--line); padding: .8rem 0; }
+.item:last-child, .step:last-child { border: 0; } .item p { margin: .1rem 0 0; }
+.item .soft { font-size: .9rem; } .item .step { border: 0; padding: 0; }
+.place + .place { margin-top: 1.25rem; }
+ol > li + li { margin-top: .75rem; }
+@media (max-width: 40rem) { .levels li { grid-template-columns: 6.5rem minmax(0, 1fr) 2.5rem; }
+  .levels .soft { grid-column: 1 / -1; padding: 0; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  h3.level .soft { display: block; margin: .15rem 0 0; }
+  .part { grid-template-columns: minmax(0, 1fr); gap: .15rem;
+  scroll-margin-top: 8rem; } }
+ul, ol { margin: .35rem 0; padding-left: 1.4rem; }
+pre { background: var(--code); border: 1px solid var(--frame); border-radius: 6px;
+  padding: .85rem 1.1rem; margin: .5rem 0 .75rem; overflow-x: auto; overflow-wrap: normal;
+  font: .875rem/1.55 ui-monospace, Consolas, Menlo, monospace; }
+.step { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem;
+  border-bottom: 1px solid var(--line); padding: .4rem 0; }
+.at { color: var(--soft); font: .85em/1.8 ui-monospace, Consolas, Menlo, monospace; }
+.critical .bar { background: var(--critical); } .finding.critical { border-left-color: var(--critical); } .icon.critical { color: var(--critical); }
+.high .bar { background: var(--high); } .finding.high { border-left-color: var(--high); } .icon.high { color: var(--high); }
+.medium .bar { background: var(--medium); } .finding.medium { border-left-color: var(--medium); } .icon.medium { color: var(--medium); }
+.low .bar { background: var(--low); } .finding.low { border-left-color: var(--low); } .icon.low { color: var(--low); }
+.info .bar { background: var(--info); } .finding.info { border-left-color: var(--info); } .icon.info { color: var(--info); }
+</style>
+</head>
+<body>
+<main>
+<h1>Review of shop</h1>
+<p class="soft">Default parameters</p>
+<div class="card result" style="border-left-color:var(--critical)"><p class="verdict">Not ready</p><p>Fix the critical and high findings before you deploy.</p><p class="soft">Some types have no rules: <a href="#not-checked">check them yourself</a></p><ul class="levels"><li class="critical none"><span><i class="icon critical" aria-hidden="true">✖</i>Critical</span><span></span><span class="number">0</span><span class="soft">Open to attack, or data may be lost. Fix immediately.</span></li><li class="high"><a href="#high"><i class="icon high" aria-hidden="true">▲</i>High</a><span><i class="bar" style="width:20.0%"></i></span><span class="number">1</span><span class="soft">Broken or seriously weak. Fix before you deploy.</span></li><li class="medium"><a href="#medium"><i class="icon medium" aria-hidden="true">◆</i>Medium</a><span><i class="bar" style="width:20.0%"></i></span><span class="number">1</span><span class="soft">A real gap. Fix before others rely on it.</span></li><li class="low"><a href="#low"><i class="icon low" aria-hidden="true">●</i>Low</a><span><i class="bar" style="width:20.0%"></i></span><span class="number">1</span><span class="soft">Good practice. Fix when convenient.</span></li><li class="info none"><span><i class="icon info" aria-hidden="true">i</i>Info</span><span></span><span class="number">0</span><span class="soft">Worth knowing. No action needed.</span></li></ul></div>
+<h2>Fix these first</h2>
+<ol class="card first"><li><div><a href="#high-SEC-006">Database in a public subnet</a><p class="soft"><i class="icon high" aria-hidden="true">▲</i> High · SEC-006 · main/Data/Subnets</p><p>In a public subnet, only the settings of the database keep the internet out: a public address and an open security group are enough to expose it. A private subnet has no direct route to the internet, so the same mistakes don&#x27;t expose it.</p></div></li><li><div><a href="#medium-OPS-001">No alarm when something breaks</a><p class="soft"><i class="icon medium" aria-hidden="true">◆</i> Medium · OPS-001 · main/Data/Database</p><p>If this stops working at night, nothing in the template tells you. You find out when somebody complains, and until then it stays broken.</p></div></li></ol>
+<h2>Where the findings are</h2>
+<div class="two"><div class="card"><h3>By pillar</h3><p class="soft">The six areas of the AWS Well-Architected Framework.</p><table class="grid"><tr><th>Pillar</th><th class="n" title="Critical" aria-label="Critical"><i class="icon critical" aria-hidden="true">✖</i></th><th class="n" title="High" aria-label="High"><i class="icon high" aria-hidden="true">▲</i></th><th class="n" title="Medium" aria-label="Medium"><i class="icon medium" aria-hidden="true">◆</i></th><th class="n" title="Low" aria-label="Low"><i class="icon low" aria-hidden="true">●</i></th><th class="n" title="Info" aria-label="Info"><i class="icon info" aria-hidden="true">i</i></th></tr><tr><th>Operational Excellence</th><td class="n none">·</td><td class="n none">·</td><td class="n">1</td><td class="n none">·</td><td class="n none">·</td></tr><tr><th>Security</th><td class="n none">·</td><td class="n">1</td><td class="n none">·</td><td class="n">1</td><td class="n none">·</td></tr><tr><th>Reliability</th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td></tr><tr><th>Performance Efficiency</th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td></tr><tr><th>Cost Optimization</th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td></tr><tr><th>Sustainability</th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td></tr></table></div><div class="card"><h3>By stack</h3><p class="soft">Reviewed together, in one region of one account. A nested stack is one that another template creates.</p><table class="grid"><tr><th>Stack</th><th class="n" title="Critical" aria-label="Critical"><i class="icon critical" aria-hidden="true">✖</i></th><th class="n" title="High" aria-label="High"><i class="icon high" aria-hidden="true">▲</i></th><th class="n" title="Medium" aria-label="Medium"><i class="icon medium" aria-hidden="true">◆</i></th><th class="n" title="Low" aria-label="Low"><i class="icon low" aria-hidden="true">●</i></th><th class="n" title="Info" aria-label="Info"><i class="icon info" aria-hidden="true">i</i></th></tr><tr><th>main<small>examples/shop/main.yaml</small></th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td></tr><tr><th>main/Network<small>examples/shop/nested/network.yaml (nested)</small></th><td class="n none">·</td><td class="n none">·</td><td class="n none">·</td><td class="n">1</td><td class="n none">·</td></tr><tr><th>main/Data<small>examples/shop/nested/data.yaml (nested)</small></th><td class="n none">·</td><td class="n">1</td><td class="n">1</td><td class="n none">·</td><td class="n none">·</td></tr></table></div></div>
+<h2>All findings</h2>
+<h3 class="level" id="high"><i class="icon high" aria-hidden="true">▲</i> High<span class="soft">Broken or seriously weak. Fix before you deploy.</span></h3>
+<details class="fold finding high" open><summary><i class="icon high" aria-hidden="true">▲</i><span>Database in a public subnet</span><span class="soft">High · SEC-006 · Security · main/Data/Subnets</span></summary><div class="part" id="high-SEC-006"><h3>Why it matters</h3><div><p>In a public subnet, only the settings of the database keep the internet out: a public address and an open security group are enough to expose it. A private subnet has no direct route to the internet, so the same mistakes don&#x27;t expose it.</p></div></div><div class="part"><h3>Location</h3><div><div class="place"><strong>main/Data/Subnets</strong> <span class="at">line 11 of examples/shop/nested/data.yaml</span><div class="step"><span>main/Data/Database uses main/Data/Subnets</span><span class="at">line 24 of examples/shop/nested/data.yaml</span></div><div class="step"><span>main/Data/Subnets contains main/Network/SubnetA</span><span class="at">line 4 of examples/shop/nested/data.yaml</span></div><div class="step"><span>main/Network/SubnetA uses route table main/Network/Routes</span><span class="at">line 25 of examples/shop/nested/network.yaml</span></div><div class="step"><span>main/Network/Routes has a route to an internet gateway</span><span class="at">line 24 of examples/shop/nested/network.yaml</span></div><div class="step"><span>main/Data/Subnets contains main/Network/SubnetB</span><span class="at">line 4 of examples/shop/nested/data.yaml</span></div><div class="step"><span>main/Network/SubnetB uses route table main/Network/Routes</span><span class="at">line 28 of examples/shop/nested/network.yaml</span></div></div></div></div><div class="part"><h3>Fix</h3><div><p>Use only private subnets in the subnet group, in at least two Availability Zones. Changing the subnet group of an existing database can cause downtime, and anything that connects from outside the VPC loses access.</p></div></div><div class="part"><h3>Example</h3><div><pre>SubnetIds:
+  - !Ref PrivateSubnetA
+  - !Ref PrivateSubnetB</pre></div></div><div class="part"><h3>Read more</h3><div><a href="https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-46" rel="noreferrer">AWS documentation</a></div></div></details>
+<h3 class="level" id="medium"><i class="icon medium" aria-hidden="true">◆</i> Medium<span class="soft">A real gap. Fix before others rely on it.</span></h3>
+<details class="fold finding medium"><summary><i class="icon medium" aria-hidden="true">◆</i><span>No alarm when something breaks</span><span class="soft">Medium · OPS-001 · Operational Excellence · main/Data/Database</span></summary><div class="part" id="medium-OPS-001"><h3>Why it matters</h3><div><p>If this stops working at night, nothing in the template tells you. You find out when somebody complains, and until then it stays broken.</p></div></div><div class="part"><h3>Location</h3><div><div class="place"><strong>main/Data/Database</strong> <span class="at">line 12 of examples/shop/nested/data.yaml</span><div class="step"><span>no alarm in these stacks would report a problem with main/Data/Database</span><span class="at">line 12 of examples/shop/nested/data.yaml</span></div></div></div></div><div class="part"><h3>Fix</h3><div><p>Start with one CloudWatch alarm on what matters most, such as failed calls or a full disk, and send it somewhere you look, for example an SNS topic with your email address. Each alarm has a small monthly price. If your alarms are in another template, accept this finding with an exception.</p></div></div><div class="part"><h3>Example</h3><div><pre>WorkerFails:
+  Type: AWS::CloudWatch::Alarm
+  Properties:
+    Namespace: AWS/Lambda
+    MetricName: Errors
+    Dimensions:
+      - Name: FunctionName
+        Value: !Ref Worker
+    Statistic: Sum
+    Period: 300
+    EvaluationPeriods: 1
+    Threshold: 1
+    ComparisonOperator: GreaterThanOrEqualToThreshold
+    TreatMissingData: notBreaching
+    AlarmActions:
+      - !Ref Alerts</pre></div></div><div class="part"><h3>Read more</h3><div><a href="https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/ops_workload_observability_create_alerts.html" rel="noreferrer">AWS documentation</a></div></div></details>
+<h3 class="level" id="low"><i class="icon low" aria-hidden="true">●</i> Low<span class="soft">Good practice. Fix when convenient.</span></h3>
+<details class="fold finding low"><summary><i class="icon low" aria-hidden="true">●</i><span>Database open to the whole network</span><span class="soft">Low · SEC-015 · Security · main/Network/DatabaseGroup</span></summary><div class="part" id="low-SEC-015"><h3>Why it matters</h3><div><p>Every server, container and function in the VPC can reach the database, even those that have nothing to do with it. If somebody breaks into one of them, the database is the next step.</p></div></div><div class="part"><h3>Location</h3><div><div class="place"><strong>main/Network/DatabaseGroup</strong> <span class="at">line 37 of examples/shop/nested/network.yaml</span><div class="step"><span>main/Network/DatabaseGroup lets the whole VPC in</span><span class="at">line 37 of examples/shop/nested/network.yaml</span></div><div class="step"><span>main/Data/Database uses main/Network/DatabaseGroup</span><span class="at">line 25 of examples/shop/nested/data.yaml</span></div></div></div></div><div class="part"><h3>Fix</h3><div><p>Allow only the security group of the application, instead of an address range. The database keeps running, but anything else that connects today is cut off, so first check who does.</p></div></div><div class="part"><h3>Example</h3><div><pre>SecurityGroupIngress:
+  - IpProtocol: tcp
+    FromPort: 5432
+    ToPort: 5432
+    SourceSecurityGroupId: !GetAtt AppGroup.GroupId</pre></div></div><div class="part"><h3>Read more</h3><div><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.RDSSecurityGroups.html" rel="noreferrer">AWS documentation</a></div></div></details>
+<h2 id="not-checked">Not checked</h2>
+<details class="fold"><summary><span>Types without rules</span><span class="soft">1 type</span></summary><p class="about">The tool has no rules for these types, so check them yourself.</p><div><div class="step"><span>AWS::CloudFormation::Stack</span><span class="at">2 resources</span></div></div></details>
+<p class="soft">Made by cfn-review 1.0.0, offline. The verdict counts only the checks in this tool.</p>
+</main>
+</body>
+</html>

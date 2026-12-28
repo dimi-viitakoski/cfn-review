@@ -1,0 +1,4 @@
+Resources:
+  Firewall: # expect: medium
+    Type: AWS::WAFv2::WebACL
+    Properties: {DefaultAction: {Allow: {}}}

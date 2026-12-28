@@ -1,0 +1,86 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  PublicSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, MapPublicIpOnLaunch: true}}
+  PublicTable: {Type: "AWS::EC2::RouteTable"}
+  Out:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  Join:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}
+  OpenGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}]
+
+  # A server that everyone can connect to.
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref OpenGroup]
+      IamInstanceProfile: !Ref Profile
+  Profile: {Type: "AWS::IAM::InstanceProfile", Properties: {Roles: [!Ref ServerRole]}}
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess # expect: high
+
+  # Containers behind a load balancer for everyone.
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {SecurityGroups: [!Ref OpenGroup]}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  Targets: {Type: "AWS::ElasticLoadBalancingV2::TargetGroup", Properties: {Port: 80}}
+  AppGroup: {Type: "AWS::EC2::SecurityGroup"}
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: !Ref Task
+      LoadBalancers: [{ContainerName: web, ContainerPort: 80, TargetGroupArn: !Ref Targets}]
+      NetworkConfiguration:
+        AwsvpcConfiguration: {Subnets: [!Ref PublicSubnet], SecurityGroups: [!Ref AppGroup]}
+  Task: {Type: "AWS::ECS::TaskDefinition", Properties: {TaskRoleArn: !GetAtt TaskRole.Arn}}
+  TaskRole: {Type: "AWS::IAM::Role"}
+  TaskPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [!Ref TaskRole]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Action: "s3:GetObject", Resource: "*"}
+          - {Effect: Allow, Action: ["*"], Resource: "*"} # expect: high
+
+  # A function that everyone can call.
+  Function: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt FunctionRole.Arn}}
+  Url:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Function, AuthType: NONE}
+  Everyone:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies:
+        - PolicyName: all
+          PolicyDocument:
+            Statement: {Effect: Allow, Action: "*", Resource: "*"} # expect: high
+
+  # Nobody outside can call it, but no other tool reports the ready-made policy.
+  Cleanup: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt CleanupRole.Arn}}
+  CleanupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess"] # expect: medium

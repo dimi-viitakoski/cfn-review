@@ -1,0 +1,21 @@
+Resources:
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lets the load balancer in
+      Tags:
+        - {Key: Name, Value: example-app}
+  # Only a new name replaces these, so the name is harmless.
+  Files:
+    Type: AWS::S3::Bucket
+    Properties: {BucketName: example-files}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/example, RetentionInDays: 30}
+  Costs:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 10, Unit: USD}

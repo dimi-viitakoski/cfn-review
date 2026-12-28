@@ -1,0 +1,32 @@
+Resources:
+  Reports: {Type: "AWS::S3::Bucket"}
+  Old: {Type: "AWS::S3::Bucket"}
+  # Both parts, each in its own statement.
+  App:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies:
+        - PolicyName: use
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Reports.Arn
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub ${Reports.Arn}/*
+  # The first statement allows too little, but the others make up for it.
+  Double:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess]
+      Policies:
+        - PolicyName: use
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !GetAtt Reports.Arn}
+              - {Effect: Allow, Action: ["s3:ListBucket", "s3:PutObject"], Resource: [!GetAtt Old.Arn, !Sub "${Reports.Arn}/*"]}
+              - {Effect: Deny, Action: "s3:PutObject", Resource: !GetAtt Reports.Arn}
+              - {Effect: Allow, Action: "s3:DeleteObject", Resource: [!GetAtt Reports.Arn, "arn:aws:s3:::example/*"]}

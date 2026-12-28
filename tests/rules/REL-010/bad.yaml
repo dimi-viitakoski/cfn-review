@@ -1,0 +1,36 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  # MapPublicIpOnLaunch is for servers. A task follows AssignPublicIp, which is off by default.
+  PublicSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, MapPublicIpOnLaunch: true}}
+  PublicTable: {Type: "AWS::EC2::RouteTable"}
+  Out:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  Join:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}
+  # Two of the three endpoints that ECR needs.
+  LoginEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.api"}
+  ImagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {ServiceName: !Sub "com.amazonaws.${AWS::Region}.ecr.dkr"}
+
+  NoAddress:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: FARGATE
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref PublicSubnet] # expect: high
+  NoRoute:
+    Type: AWS::ECS::Service
+    Properties:
+      CapacityProviderStrategy: [{CapacityProvider: FARGATE_SPOT, Weight: 1}]
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: [!Ref PrivateSubnet] # expect: high

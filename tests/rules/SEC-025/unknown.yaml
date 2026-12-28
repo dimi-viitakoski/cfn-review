@@ -1,0 +1,10 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Search:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      DomainName: example
+      EBSOptions: {EBSEnabled: true, VolumeType: gp3, VolumeSize: 10}
+      NodeToNodeEncryptionOptions:
+        Enabled: !Ref Choice # expect: unknown

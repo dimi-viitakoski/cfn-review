@@ -1,0 +1,7 @@
+Resources:
+  Default: # expect: info
+    Type: AWS::Lambda::Function
+  Chosen:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures: [x86_64] # expect: info

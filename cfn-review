@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# Review a CloudFormation project from any folder. Needs only Docker; nothing leaves this computer.
+set -euo pipefail
+
+usage() {
+  cat <<'TEXT'
+cfn-review PROJECT [options]      review a folder, or one template
+cfn-review --explain REL-016      what a rule means, and how to fix it
+cfn-review --coverage             which services the rules look at
+
+First you see which files belong to the project. Then you get a short summary here, and
+the full report as an HTML file. Each project has its own folder in ~/cfn-reviews.
+
+  -y, --yes           don't ask before the review
+  -o, --output FILE   save the HTML report as this file instead
+  --check             only show which files belong to the project, and what looks odd
+
+Options for the review itself. Their file names start from the project folder:
+  --profile NAME      production, personal or learner-lab: how strict it is
+  --param KEY=VALUE   the value of a parameter
+  --scenario NAME:KEY=VALUE   the same for several cases, such as test and prod
+  --exceptions FILE   findings that you accept, if not in .cfn-review-exceptions.yaml
+  --fail-on SEVERITY  from which severity the exit code is 1
+  --since FILE        compare with a report that you saved with --format json
+  --time-limit SECONDS   stop after this time
+  --format NAME       print the report here: markdown, json, sarif, html or summary
+
+Exit codes:
+  0   nothing serious was found
+  1   there is a high or critical finding (--fail-on changes that), or a rule failed
+  2   something is wrong with the command or the files
+TEXT
+}
+
+# Colour only for a person: not in a file, and not when somebody turned it off.
+colour=''
+if [[ -t 1 && -t 2 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]]; then colour=1; fi
+paint() { if [[ -n $colour ]]; then printf '\033[%sm%s\033[0m' "$1" "$2"; else printf '%s' "$2"; fi; }
+
+# Says what takes a while, so that nobody thinks it's stuck. Only for a person.
+busy() { [[ ! -t 1 || ! -t 2 ]] || printf '%s\n' "$(paint 2 "$1 ...")${2:-}" >&2; }
+
+# The same for a text that the next one replaces, where the terminal can do that.
+waiting=''
+busy_here() {
+  if [[ -n $colour ]]; then waiting=1 && printf '%s' "$(paint 2 "$1 ...")" >&2; else busy "$1"; fi
+}
+clear_line() { [[ -z $waiting ]] || { waiting='' && printf '\r\033[K' >&2; }; }
+
+fail() {
+  clear_line
+  printf '%s %s\n' "$(paint '1;31' error:)" "$1" >&2
+  exit 2
+}
+
+# Docker reads a mount as a line of CSV, so a comma or a quote in a path needs quotes around it.
+field() { printf '"%s"' "${1//\"/\"\"}"; }
+
+# A name without anything that means something to Docker or to a terminal.
+plain() { printf '%s' "$1" | LC_ALL=C tr -c 'A-Za-z0-9._-' '-'; }
+
+# With sudo, only Docker needs the extra rights. The rest runs as the person who called it, so
+# that the reports land in their home folder and belong to them.
+if [[ $(id -u) == 0 && ${SUDO_UID:-0} =~ ^[1-9][0-9]*$ ]]; then
+  exec sudo -H -u "#$SUDO_UID" -- env CFN_REVIEW_SUDO=1 "NO_COLOR=${NO_COLOR:-}" bash "${BASH_SOURCE[0]}" "$@"
+fi
+docker=(docker)
+[[ -z ${CFN_REVIEW_SUDO:-} ]] || docker=(sudo docker)
+
+home=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+target='' output='' yes='' printed=''
+options=()
+while (($#)); do
+  case $1 in
+    -h | --help) usage; exit 0 ;;
+    -y | --yes) yes=1 ;;
+    -o | --output)
+      (($# > 1)) || fail "$1 needs a file name"
+      output=$2
+      shift
+      ;;
+    --stacks | --stacks=*)
+      fail "put the list in the project folder as stacks.yaml, and give the folder. The tool finds it there"
+      ;;
+    --output=*) output=${1#*=} ;;
+    --check | --coverage | --version | --format=* | --explain=*) printed=1 options+=("$1") ;;
+    --explain | --format)
+      (($# > 1)) || fail "$1 needs a value"
+      printed=1 options+=("$1" "$2")
+      shift
+      ;;
+    --param | --scenario | --since | --profile | --exceptions | --fail-on | --time-limit)
+      (($# > 1)) || fail "$1 needs a value"
+      options+=("$1" "$2")
+      shift
+      ;;
+    --*=*) options+=("$1") ;;
+    -*) fail "there is no option $1. See cfn-review --help" ;;
+    *)
+      [[ -z $target ]] || fail "give one project at a time. Put templates that belong together in one folder"
+      target=$1
+      ;;
+  esac
+  shift
+done
+
+if [[ -z $target && -z $printed ]]; then
+  usage
+  exit 2
+fi
+[[ -z $output || -z $printed ]] || fail "--output is for the HTML report. With --format, end the command with > FILE to save it"
+[[ -z $target || -e $target ]] || fail "there is no file or folder $target"
+
+[[ -n $printed || ! -d $target ]] || busy 'Reading the templates'
+command -v docker >/dev/null || fail "Docker is needed: https://docs.docker.com/get-started/get-docker/"
+if ! problem=$("${docker[@]}" info 2>&1 >/dev/null); then
+  case $problem in
+    *'permission denied'*)
+      fail "you may not use Docker yet. Allow it with this command, then log out and back in:
+  sudo usermod -aG docker $(id -un)
+Or put sudo in front of the command that you just used."
+      ;;
+    *)
+      printf '%s\n' "$problem" >&2
+      fail "Docker doesn't answer. Is it running? On Linux, start it with: sudo systemctl start docker
+On a Mac, start Docker Desktop or Colima."
+      ;;
+  esac
+fi
+
+# The image holds only Python and one library. A change to those makes a new image.
+version=$(cat "$home/Dockerfile" "$home/requirements/run.txt" | cksum | cut -d ' ' -f 1)
+image=cfn-review:$version
+if ! "${docker[@]}" image inspect "$image" >/dev/null 2>&1; then
+  echo "Preparing the tool. This happens only the first time and takes about a minute." >&2
+  # Some versions of Docker print warnings here, which only matter when it fails.
+  said=$("${docker[@]}" build --quiet --target run --tag "$image" "$home" 2>&1) || {
+    printf '%s\n' "$said" >&2
+    fail "the tool can't be prepared. This needs internet access, but only the first time"
+  }
+fi
+
+# Read-only, without a network, and with nothing but the project inside.
+run=("${docker[@]}" run --rm --network none --read-only --cap-drop ALL
+  --security-opt no-new-privileges --memory 2g --pids-limit 100
+  --user "$(id -u):$(id -g)"
+  --mount "type=bind,$(field "src=$home/cfn_review"),dst=/app/cfn_review,readonly")
+# What the terminal can do, because the tool can't see that from inside.
+[[ -z $colour ]] || run+=(--env FORCE_COLOR=1)
+if [[ -t 1 ]] && size=$(stty size 2>/dev/null </dev/tty) && [[ ${size#* } =~ ^[1-9][0-9]*$ ]]; then
+  run+=(--env "COLUMNS=${size#* }")
+fi
+# The commands that it shows must work as they are, also when nobody linked the script.
+command=cfn-review
+[[ $(command -v cfn-review) -ef ${BASH_SOURCE[0]} ]] || command=$(printf '%q' "$0")
+[[ -z ${CFN_REVIEW_SUDO:-} ]] || command="sudo $command"
+run+=(--env "CFN_REVIEW_COMMAND=$command")
+subject=()
+name=cfn
+if [[ -n $target ]]; then
+  [[ -r $target ]] || fail "you don't have permission to read $target"
+  full=$(readlink -f -- "$target")
+  folder=$full
+  subject=(.)
+  typed=${target%/}
+  if [[ ! -d $full ]]; then
+    typed=$(dirname -- "$target")
+    folder=$(dirname -- "$full")
+    subject=("$(basename -- "$full")")
+  fi
+  name=$(plain "$(basename -- "$full")")
+  place=/work/$(plain "$(basename -- "$folder")")
+  run+=(--mount "type=bind,$(field "src=$folder"),dst=$place,readonly" --workdir "$place" --env "CFN_REVIEW_FOLDER=${typed:-/}")
+fi
+review() {
+  local ended=0
+  "${run[@]}" "$image" "$@" || ended=$?
+  ((ended == 125)) || return "$ended"
+  # Docker itself failed. On a Mac it sees only some folders, and with Colima only the home folder.
+  printf '%s %s\n' "$(paint '1;31' error:)" "Docker can't start the tool. If a path above \"does not exist\", Docker can't see that folder: share it in the settings of Docker, or move the project to your home folder" >&2
+  return 2
+}
+
+if [[ -n $printed ]]; then
+  code=0
+  review ${options[@]+"${options[@]}"} ${subject[@]+"${subject[@]}"} || code=$?
+  exit "$code"
+fi
+
+# Before the review, so that nobody waits for a report that can't be saved.
+reports='' own=''
+if [[ -z $output ]]; then
+  [[ -n ${HOME:-} && -d $HOME ]] || fail "there is no home folder for the report. Choose a place with --output"
+  [[ -d $target ]] || name=${name%.*}
+  [[ -n $name && $name != .* ]] || name=project$name
+  reports=$HOME/cfn-reviews
+  parent=$reports
+  [[ -e $reports ]] || parent=$HOME
+  [[ -d $parent && -w $parent ]] || fail "reports can't be saved in $reports. Choose another place with --output"
+fi
+
+# Two projects can have the same name, so each folder says whose it is.
+owned() { [[ -f $1/project.txt && $(cat -- "$1/project.txt" && echo .) == "$full"$'\n.' ]]; }
+
+last_report() { # what the last review of this project found, if there was one
+  local number=1 folder=$reports/$name
+  while [[ -e $folder ]]; do
+    if owned "$folder"; then
+      [[ ! -f $folder/last.json || ! -r $folder/last.json ]] || printf '%s' "$folder/last.json"
+      return
+    fi
+    number=$((number + 1))
+    folder=$reports/$name-$number
+  done
+}
+
+own_folder() { # finds the folder of this project, or makes one that nobody has
+  local number=1
+  [[ -d $reports ]] || mkdir -m 700 -- "$reports" || [[ -d $reports ]] || return 1
+  own=$reports/$name
+  until owned "$own"; do
+    if mkdir -- "$own"; then
+      printf '%s\n' "$full" >"$own/project.txt"
+      return
+    fi
+    [[ -e $own || -L $own ]] || return 1
+    number=$((number + 1))
+    own=$reports/$name-$number
+  done
+}
+
+if [[ -z $output ]]; then
+  : # the folder is made when there is something to save
+elif [[ -e $output ]]; then
+  [[ -f $output ]] || fail "$output isn't a file. Choose another name with --output"
+  if [[ -s $output ]] && ! grep -q 'Made by cfn-review' -- "$output"; then
+    fail "$output exists and isn't a report of this tool. Choose another name with --output"
+  fi
+  [[ -w $output ]] || fail "$output can't be changed. Choose another name with --output"
+elif [[ ! -d $(dirname -- "$output") || ! -w $(dirname -- "$output") ]]; then
+  fail "the report can't be saved as $output. Choose another place with --output"
+fi
+
+if [[ ${subject[0]} == . ]]; then
+  # Without the options: they are for the review, and --check only looks at the files.
+  review --check . || exit 2
+  if [[ -z $yes && -t 0 && -t 1 ]]; then
+    # Ctrl-D is no answer, and ends it like Ctrl-C.
+    read -r -p $'\nReview this? [Y/n] ' answer || { echo >&2; exit 130; }
+    [[ ${answer:-y} == [Yy]* ]] || exit 0
+  fi
+  echo
+fi
+
+page=$(mktemp)
+found=$(mktemp)
+trap 'rm -f "$page" "$found"' EXIT
+# Ctrl-C is no fault, so it needs no message.
+trap 'echo >&2; exit 130' INT
+
+# The options of a person come last, so their own --since wins.
+if [[ -z $output ]]; then
+  last=$(last_report)
+  if [[ -n $last ]]; then
+    run+=(--mount "type=bind,$(field "src=$last"),dst=/last.json,readonly")
+    options=(--since /last.json ${options[@]+"${options[@]}"})
+  fi
+fi
+
+busy Reviewing $'\n'
+code=0
+review --format summary ${options[@]+"${options[@]}"} "${subject[@]}" 2>"$page" || code=$?
+if ((code > 1)); then
+  cat "$page" >&2
+  ((code != 137)) || echo "error: the review needed more than 2 GB of memory. Give a smaller folder" >&2
+  exit "$code"
+fi
+busy_here 'Saving the full report'
+job=''
+if [[ -z $output ]]; then # at the same time as the HTML report, so that nobody waits longer
+  review --format json ${options[@]+"${options[@]}"} "${subject[@]}" >"$found" 2>/dev/null &
+  job=$!
+fi
+made=0
+review --format html ${options[@]+"${options[@]}"} "${subject[@]}" >"$page" 2>/dev/null || made=$?
+stored=0
+[[ -z $job ]] || wait "$job" || stored=$?
+((made < 2)) || fail "the HTML report can't be made"
+if [[ -z $output ]]; then
+  own_folder 2>/dev/null || fail "reports can't be saved in $reports. Choose another place with --output"
+  output=$own/report.html
+fi
+cat "$page" 2>/dev/null >"$output" || fail "the report can't be saved as $output"
+if [[ -n $own ]]; then
+  # Only a whole file takes the place of the last one. Without it, the next review can't compare.
+  if ((stored > 1)) || ! cat "$found" 2>/dev/null >"$own/next.json" || ! mv -f -- "$own/next.json" "$own/last.json"; then
+    clear_line
+    echo "warning: this result can't be saved, so the next review can't be compared with it" >&2
+  fi
+fi
+clear_line
+printf '%s        %s\n' "$(paint 2 'Full report:')" "$(readlink -f -- "$output")"
+exit "$code"

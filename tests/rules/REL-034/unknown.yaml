@@ -1,0 +1,15 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Group:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Condition: Live
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /health
+      Matcher:
+        HttpCode: 200-499 # expect: unknown

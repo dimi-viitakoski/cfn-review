@@ -1,0 +1,26 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  # Both names come from a parameter without a value.
+  NameNotKnown: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties: {FunctionName: !Sub "${Unset}-worker"}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${Unset}-worker", RetentionInDays: 30}
+
+  GroupElsewhere: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties:
+      LoggingConfig: {LogGroup: example}
+
+  MaybeGroup: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties:
+      LoggingConfig: {LogGroup: !Ref Shared}
+  Shared:
+    Type: AWS::Logs::LogGroup
+    Condition: Maybe
+    Properties: {RetentionInDays: 30}

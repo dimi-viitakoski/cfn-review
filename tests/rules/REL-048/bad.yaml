@@ -1,0 +1,34 @@
+Resources:
+  Files: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultCacheBehavior: {TargetOriginId: site, ViewerProtocolPolicy: redirect-to-https, CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6}
+        Origins:
+          - Id: site
+            DomainName: !GetAtt Files.RegionalDomainName # expect: high
+            S3OriginConfig: {}
+  # The policy lets CloudFront in, but this site doesn't say who it is.
+  Locked: {Type: "AWS::S3::Bucket"}
+  LockedPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Locked
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${Locked.Arn}/*"
+  Forgotten:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultCacheBehavior: {TargetOriginId: site, ViewerProtocolPolicy: redirect-to-https, CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6}
+        Origins:
+          - Id: site
+            DomainName: !GetAtt Locked.RegionalDomainName # expect: high
+            S3OriginConfig: {OriginAccessIdentity: ""}

@@ -1,0 +1,14 @@
+Parameters:
+  Extra: {Type: String}
+Resources:
+  Reports: {Type: "AWS::S3::Bucket"}
+  Old: {Type: "AWS::S3::Bucket"}
+  App:
+    Type: AWS::IAM::Role
+    Properties:
+      ManagedPolicyArns: [!Ref Extra]
+      Policies:
+        - PolicyName: use
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !GetAtt Reports.Arn} # expect: unknown

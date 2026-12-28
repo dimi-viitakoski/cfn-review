@@ -1,0 +1,23 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  MaybeCalled: # expect: unknown
+    Type: AWS::Lambda::Function
+  Daily:
+    Type: AWS::Events::Rule
+    Condition: Maybe
+    Properties:
+      ScheduleExpression: rate(1 day)
+      Targets: [{Id: one, Arn: !GetAtt MaybeCalled.Arn}]
+
+  QueueNotKnown: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties:
+      DeadLetterConfig: !If [Maybe, {TargetArn: !Ref Unset}, !Ref "AWS::NoValue"]
+  Hourly:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      Targets: [{Id: one, Arn: !GetAtt QueueNotKnown.Arn}]

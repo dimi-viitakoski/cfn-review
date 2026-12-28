@@ -1,0 +1,15 @@
+Parameters:
+  Seconds: {Type: Number}
+  Cheap: {Type: String}
+Conditions:
+  IsCheap: !Equals [!Ref Cheap, "yes"]
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      MonitoringInterval: !Ref Seconds # expect: unknown
+  # Perhaps no Spot price at all.
+  Configuration:
+    Type: AWS::AutoScaling::LaunchConfiguration
+    Properties:
+      SpotPrice: !If [IsCheap, "0.05", !Ref "AWS::NoValue"] # expect: unknown

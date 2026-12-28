@@ -1,0 +1,20 @@
+Resources:
+  Shop: {Type: "AWS::ApiGatewayV2::Api", Properties: {Name: shop, ProtocolType: HTTP}}
+  Chat: {Type: "AWS::ApiGatewayV2::Api", Properties: {Name: chat, ProtocolType: WEBSOCKET, RouteSelectionExpression: $request.body.action}}
+  Order:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Shop
+      RouteKey: POST /orders
+      AuthorizationType: NONE # expect: medium
+  Change:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Shop
+      RouteKey: DELETE /orders
+  Connect:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Chat
+      RouteKey: $connect
+      AuthorizationType: NONE # expect: medium

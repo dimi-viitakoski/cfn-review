@@ -1,0 +1,14 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Photos:
+    Type: AWS::S3::Bucket
+    Condition: Live
+    Properties:
+      NotificationConfiguration: {LambdaConfigurations: [{Event: "s3:ObjectCreated:*", Function: !GetAtt Resize.Arn}]}
+  Resize: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties:
+      Code: {ZipFile: "def handler(event, context): s3.put_object(Bucket=event['bucket'], Key='x')"}

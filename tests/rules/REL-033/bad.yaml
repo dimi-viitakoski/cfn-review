@@ -1,0 +1,32 @@
+Resources:
+  Group:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      TargetType: instance # expect: high
+      Port: 8080
+      Protocol: HTTP
+  Task: {Type: "AWS::ECS::TaskDefinition", Properties: {NetworkMode: awsvpc, RequiresCompatibilities: [FARGATE], Cpu: "256", Memory: "512", ContainerDefinitions: [{Name: web, Image: example, PortMappings: [{ContainerPort: 8080}]}]}}
+  Web:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: FARGATE
+      TaskDefinition: !Ref Task
+      NetworkConfiguration: {AwsvpcConfiguration: {Subnets: [subnet-0123456789abcdef0]}}
+      LoadBalancers: [{ContainerName: web, ContainerPort: 8080, TargetGroupArn: !Ref Group}]
+  # Fargate, said in another way.
+  Second: {Type: "AWS::ElasticLoadBalancingV2::TargetGroup", Properties: {VpcId: vpc-0123456789abcdef0, TargetType: instance, Port: 8080, Protocol: HTTP}} # expect: high
+  Other:
+    Type: AWS::ECS::Service
+    Properties:
+      CapacityProviderStrategy: [{CapacityProvider: FARGATE_SPOT, Weight: 1}]
+      TaskDefinition: arn:aws:ecs:eu-north-1:123456789012:task-definition/example:1
+      LoadBalancers: [{ContainerName: web, ContainerPort: 8080, TargetGroupArn: !Ref Second}]
+  # On servers of your own, but still with an address for each task.
+  Third: {Type: "AWS::ElasticLoadBalancingV2::TargetGroup", Properties: {VpcId: vpc-0123456789abcdef0, TargetType: instance, Port: 8080, Protocol: HTTP}} # expect: high
+  OnServers:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: EC2
+      TaskDefinition: !Ref Task
+      LoadBalancers: [{ContainerName: web, ContainerPort: 8080, TargetGroupArn: !Ref Third}]

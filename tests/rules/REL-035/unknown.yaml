@@ -1,0 +1,29 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  SiteBucket: {Type: "AWS::S3::Bucket", Properties: {WebsiteConfiguration: {IndexDocument: index.html}}}
+  SitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: cloudfront.amazonaws.com}, Action: "s3:GetObject", Resource: !Sub "${SiteBucket.Arn}/*"}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Condition: Live
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !Sub "${SiteBucket}.s3-website-${AWS::Region}.amazonaws.com" # expect: unknown
+            CustomOriginConfig: {OriginProtocolPolicy: http-only}
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6

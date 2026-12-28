@@ -1,0 +1,10 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Named: !Equals [!Ref Unset, x]
+Resources:
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      GroupName: !If [Named, example, !Ref "AWS::NoValue"] # expect: unknown

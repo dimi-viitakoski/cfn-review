@@ -1,0 +1,60 @@
+# All secrets here are made up. The access key is the example from the AWS documentation.
+Parameters:
+  DbPassword:
+    Type: String
+    Default: example-password # expect: critical
+  # The author hid it in the console, but it's still in this file.
+  Hidden:
+    Type: String
+    NoEcho: true
+    Default: example-value # expect: critical
+  Stage: {Type: String, Default: test}
+Conditions:
+  Production: !Equals [!Ref Stage, prod]
+Resources:
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment:
+        Variables:
+          DB_PASSWORD: example-password # expect: critical
+          API_KEY: example0example1example2 # expect: critical
+          ANYTHING: AKIAIOSFODNN7EXAMPLE # expect: critical
+          ADMIN_PWD: !If [Production, "{{resolve:ssm-secure:admin}}", example] # expect: critical
+  # The right service, but the value is still in this file.
+  Stored:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: '{"username": "example", "password": "example-password"}' # expect: critical
+  StoredAsText:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: !Sub "example-password" # expect: critical
+  StoredInOneCase:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      SecretString: !If [Production, !Ref DbPassword, '{"password": "example-password"}'] # expect: critical
+  # Not created with these parameters, but the secret is in the file all the same.
+  OnlyInProduction:
+    Type: AWS::EC2::Instance
+    Condition: Production
+    Properties:
+      UserData: # expect: critical
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          export REGION=${AWS::Region}
+          export MYSQL_PASSWORD='example-password'
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        UserData: !Base64 "aws configure set aws_access_key_id AKIAIOSFODNN7EXAMPLE" # expect: critical
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions:
+        - Name: web
+          Environment:
+            - {Name: LOG_LEVEL, Value: info}
+            - Name: DB_PASSWORD
+              Value: example-password # expect: critical

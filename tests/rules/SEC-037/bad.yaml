@@ -1,0 +1,18 @@
+Resources:
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultCacheBehavior: {TargetOriginId: site, ViewerProtocolPolicy: redirect-to-https, CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6}
+        Origins:
+          - Id: site
+            DomainName: app.example.com
+            CustomOriginConfig: {OriginProtocolPolicy: http-only} # expect: medium
+          # Fine: encrypted, and a website address of S3 that can't be.
+          - Id: safe
+            DomainName: api.example.com
+            CustomOriginConfig: {OriginProtocolPolicy: https-only}
+          - Id: web
+            DomainName: example.s3-website-eu-west-1.amazonaws.com
+            CustomOriginConfig: {OriginProtocolPolicy: http-only}

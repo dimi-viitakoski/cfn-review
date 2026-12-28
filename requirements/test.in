@@ -1,0 +1,7 @@
+-r run.in
+pytest==9.2.0
+ruff==0.17.8
+mypy==2.5.0
+types-PyYAML==6.0.12.20261220
+cfn-lint==1.64.0
+jsonschema==4.26.0

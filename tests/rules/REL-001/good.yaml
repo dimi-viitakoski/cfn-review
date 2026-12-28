@@ -1,0 +1,56 @@
+Parameters:
+  Unset: {Type: "AWS::EC2::Subnet::Id"}
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  SubnetInFirstZone:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+  SubnetInSecondZone:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData: {ImageId: ami-12345678, InstanceType: t3.micro}
+  TwoZones:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: "2"
+      MaxSize: "4"
+      LaunchTemplate:
+        LaunchTemplateId: !Ref Template
+        Version: !GetAtt Template.LatestVersionNumber
+      VPCZoneIdentifier:
+        - !Ref SubnetInFirstZone
+        - !Ref SubnetInSecondZone
+  # Two zones are certain, whatever the third subnet is.
+  TwoZonesAndMore:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: two known zones and one unknown
+      SubnetIds: [!Ref Unset, !Ref SubnetInFirstZone, !Ref SubnetInSecondZone]
+  EveryZone:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: "1"
+      MaxSize: "2"
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate:
+        LaunchTemplateId: !Ref Template
+        Version: !GetAtt Template.LatestVersionNumber
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: example
+      LaunchType: FARGATE
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [!Ref SubnetInFirstZone, !Ref SubnetInSecondZone]

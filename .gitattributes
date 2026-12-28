@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+# Made by tools/regen.py, so GitHub folds them in a comparison and doesn't count them as code.
+examples/reports/* linguist-generated

@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  # Only new files start it, and it writes somewhere else in the bucket.
+  Photos:
+    Type: AWS::S3::Bucket
+    DependsOn: AllowResize
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt Resize.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: uploads/
+  Resize: {Type: "AWS::Lambda::Function", Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): s3.put_object(Key='small/x')"}}}
+  AllowResize: {Type: "AWS::Lambda::Permission", Properties: {FunctionName: !Ref Resize, Action: "lambda:InvokeFunction", Principal: s3.amazonaws.com, SourceAccount: "123456789012"}}
+  # It writes to another bucket.
+  Uploads: {Type: "AWS::S3::Bucket", DependsOn: AllowCopy, DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {NotificationConfiguration: {LambdaConfigurations: [{Event: "s3:ObjectCreated:*", Function: !GetAtt Copy.Arn}]}}}
+  Results: {Type: "AWS::S3::Bucket", DeletionPolicy: Delete, UpdateReplacePolicy: Delete}
+  Copy:
+    Type: AWS::Lambda::Function
+    Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Environment: {Variables: {RESULTS: !Ref Results}}, Code: {ZipFile: "def handler(event, context): s3.put_object(Bucket=RESULTS)"}}
+  AllowCopy: {Type: "AWS::Lambda::Permission", Properties: {FunctionName: !Ref Copy, Action: "lambda:InvokeFunction", Principal: s3.amazonaws.com, SourceAccount: "123456789012"}}
+  # It asks again later, until something is ready.
+  Checks: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 86400}}
+  FromChecks: {Type: "AWS::Lambda::EventSourceMapping", Properties: {EventSourceArn: !GetAtt Checks.Arn, FunctionName: !Ref Check}}
+  Check:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Environment: {Variables: {QUEUE: !Ref Checks}}
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              if not ready():
+                  sqs.send_message(QueueUrl=QUEUE, MessageBody="later", DelaySeconds=60)

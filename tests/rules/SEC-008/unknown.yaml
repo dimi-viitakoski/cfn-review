@@ -1,0 +1,32 @@
+Parameters:
+  VisitorAddress: {Type: String}
+  ExtraPolicy: {Type: String}
+Resources:
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref VisitorAddress}]
+  Server:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref Group], IamInstanceProfile: !Ref Profile}
+  Profile: {Type: "AWS::IAM::InstanceProfile", Properties: {Roles: [!Ref ServerRole]}}
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies:
+        - PolicyName: all
+          PolicyDocument:
+            Statement: {Effect: Allow, Action: "*", Resource: "*"} # expect: unknown
+
+  Function: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt FunctionRole.Arn}}
+  Url:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Function, AuthType: NONE}
+  Everyone:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Function, Action: "lambda:InvokeFunctionUrl", Principal: "*"}
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      ManagedPolicyArns:
+        - !Ref ExtraPolicy # expect: unknown

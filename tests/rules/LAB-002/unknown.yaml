@@ -1,0 +1,7 @@
+Parameters:
+  Size: {Type: String}
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref Size # expect: unknown

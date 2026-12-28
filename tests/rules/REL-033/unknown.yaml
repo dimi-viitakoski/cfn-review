@@ -1,0 +1,18 @@
+Parameters:
+  Kind: {Type: String}
+Resources:
+  Group:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      TargetType: !Ref Kind # expect: unknown
+      Port: 8080
+      Protocol: HTTP
+  Task: {Type: "AWS::ECS::TaskDefinition", Properties: {NetworkMode: awsvpc, RequiresCompatibilities: [FARGATE], Cpu: "256", Memory: "512", ContainerDefinitions: [{Name: web, Image: example, PortMappings: [{ContainerPort: 8080}]}]}}
+  Web:
+    Type: AWS::ECS::Service
+    Properties:
+      LaunchType: FARGATE
+      TaskDefinition: !Ref Task
+      NetworkConfiguration: {AwsvpcConfiguration: {Subnets: [subnet-0123456789abcdef0]}}
+      LoadBalancers: [{ContainerName: web, ContainerPort: 8080, TargetGroupArn: !Ref Group}]

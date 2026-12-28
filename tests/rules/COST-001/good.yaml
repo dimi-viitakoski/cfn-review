@@ -1,0 +1,43 @@
+Resources:
+  Bucket: {Type: "AWS::S3::Bucket"}
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  VpcSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24}
+  PrivateTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref VpcSubnet, AllocationId: eipalloc-0123456789abcdef0}
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds:
+        - !Ref PrivateTable
+  DynamoDbEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: com.amazonaws.eu-west-1.dynamodb
+      RouteTableIds: [!Ref PrivateTable]
+  # A private NAT gateway doesn't lead to the internet.
+  Inner:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.1.0.0/16}
+  InnerSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Inner, CidrBlock: 10.1.0.0/24}
+  PrivateNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref InnerSubnet, ConnectivityType: private}

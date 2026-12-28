@@ -1,0 +1,54 @@
+Parameters:
+  Name: {Type: String}
+Resources:
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Worker}
+      RetentionInDays: 30
+
+  Named:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: example
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+  NamedLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/example, RetentionInDays: 14}
+
+  # The function's own name is unknown, but the link shows whose logs these are.
+  Linked:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref Name
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+  LinkedLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Join ["", [/aws/lambda/, !Ref Linked]]
+      RetentionInDays: 7
+
+  ChosenGroup:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/example
+      Code: {ZipFile: "def handler(event, context): pass"}
+      LoggingConfig: {LogGroup: !Ref Shared}
+  Shared:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 30}

@@ -1,0 +1,19 @@
+Resources:
+  App:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      ContainerDefinitions:
+        - {Name: app, Image: nginx} # expect: medium
+  OnServer:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions:
+        - {Name: app, Image: nginx} # expect: low
+  Helper:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      ContainerDefinitions:
+        - {Name: app, Image: nginx, LogConfiguration: {LogDriver: awslogs}}
+        - {Name: helper, Image: nginx} # expect: low

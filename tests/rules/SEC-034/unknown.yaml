@@ -1,0 +1,10 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {Encrypted: !Ref Choice} # expect: unknown

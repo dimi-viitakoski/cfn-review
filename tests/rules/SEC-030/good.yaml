@@ -1,0 +1,8 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Reports:
+    Type: AWS::RedshiftServerless::Workgroup
+    Properties:
+      WorkgroupName: example
+      NamespaceName: example
+      PubliclyAccessible: false

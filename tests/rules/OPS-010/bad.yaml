@@ -1,0 +1,59 @@
+Resources:
+  Orders: {Type: "AWS::SQS::Queue"}
+  Balancer: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer"}
+  Work: {Type: "AWS::Lambda::Function", Properties: {FunctionName: example-work}}
+  Site: {Type: "AWS::ElasticBeanstalk::Environment", Properties: {EnvironmentName: !Sub "${AWS::StackName}-env"}}
+  Shop: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: shop}}
+  ByAddress:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: Errors
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref Orders # expect: medium
+  ByArn:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/ApplicationELB
+      MetricName: Errors
+      Dimensions:
+        - Name: LoadBalancer
+          Value: !Ref Balancer # expect: medium
+  OldName:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: example-worker # expect: medium
+  OtherEnd:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/ElasticBeanstalk
+      MetricName: Errors
+      Dimensions:
+        - Name: EnvironmentName
+          Value: example-prod # expect: medium
+  ById:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/ApiGateway
+      MetricName: Errors
+      Dimensions:
+        - Name: ApiName
+          Value: !Ref Shop # expect: medium
+  # The same inside a calculation.
+  Calculated:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Metrics:
+        - Id: errors
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !GetAtt Work.Arn # expect: medium

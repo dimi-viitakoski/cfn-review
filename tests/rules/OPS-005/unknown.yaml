@@ -1,0 +1,7 @@
+Parameters:
+  Actions: {Type: CommaDelimitedList}
+Resources:
+  Late:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmActions: !Ref Actions # expect: unknown

@@ -1,0 +1,9 @@
+Parameters:
+  NeedsKey: {Type: String}
+Resources:
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  Post:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ApiKeyRequired: !Ref NeedsKey # expect: unknown

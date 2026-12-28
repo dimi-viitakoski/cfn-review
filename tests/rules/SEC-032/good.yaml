@@ -1,0 +1,13 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Reports:
+    Type: AWS::Redshift::Cluster
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ClusterType: single-node
+      NodeType: ra3.xlplus
+      DBName: example
+      MasterUsername: example
+      ManageMasterPassword: true
+      EnhancedVpcRouting: true

@@ -1,0 +1,14 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Shop: {Type: "AWS::ApiGatewayV2::Api", Properties: {Name: shop, ProtocolType: HTTP}}
+  Chat: {Type: "AWS::ApiGatewayV2::Api", Properties: {Name: chat, ProtocolType: WEBSOCKET, RouteSelectionExpression: $request.body.action}}
+  Order:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: Live
+    Properties:
+      ApiId: !Ref Shop
+      RouteKey: POST /orders
+      AuthorizationType: NONE # expect: unknown

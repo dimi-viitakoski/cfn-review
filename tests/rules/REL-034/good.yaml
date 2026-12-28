@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Group:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /health
+      Matcher:
+        HttpCode: "200"
+  Private:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: vpc-0123456789abcdef0
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /health
+      Matcher:
+        HttpCode: 200-399,401

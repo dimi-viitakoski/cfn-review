@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" role="img">
+<title>Two scenarios of one template, joined in one report</title>
+<rect width="960" height="260" rx="12" fill="#161615"/>
+<rect x="30" y="101" width="180" height="58" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/><text x="120.0" y="126" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">shop.yaml</text><text x="120.0" y="146" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a39c" text-anchor="middle" xml:space="preserve">one template</text>
+<path d="M212 120 L250 120 L250 65 L298 65" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M289 59 L298 65 L289 71" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<path d="M212 140 L250 140 L250 195 L298 195" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M289 189 L298 195 L289 201" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<rect x="300" y="36" width="250" height="58" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/><text x="425.0" y="61" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">dev</text><text x="425.0" y="81" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a39c" text-anchor="middle" xml:space="preserve">Env=dev: only the queue</text>
+<rect x="300" y="166" width="250" height="58" rx="8" fill="#232321" stroke="#4a4a43" stroke-width="1.5"/><text x="425.0" y="191" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" xml:space="preserve">prod</text><text x="425.0" y="211" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a39c" text-anchor="middle" xml:space="preserve">Env=prod: queue and database</text>
+<path d="M552 65 L600 65 L600 120 L648 120" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M639 114 L648 120 L639 126" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<path d="M552 195 L600 195 L600 140 L648 140" fill="none" stroke="#a3a39c" stroke-width="2"/><path d="M639 134 L648 140 L639 146" fill="none" stroke="#a3a39c" stroke-width="2"/>
+<rect x="650" y="62" width="280" height="136" rx="8" fill="#232321" stroke="#2fb98a" stroke-width="1.5"/>
+<text x="672" y="92" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="17" fill="#ffffff" font-weight="600" xml:space="preserve">One report</text>
+<text x="672" y="122" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#e3b341" xml:space="preserve">◆ No alarm when</text>
+<text x="690" y="143" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#e3b341" xml:space="preserve">something breaks</text>
+<text x="672" y="176" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" fill="#d2d2cc" xml:space="preserve">Database, only in prod</text>
+</svg>

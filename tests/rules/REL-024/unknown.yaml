@@ -1,0 +1,10 @@
+Parameters:
+  Status: {Type: String}
+Resources:
+  Website:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration: {IndexDocument: index.html}
+      LifecycleConfiguration:
+        Rules:
+          - {Status: !Ref Status, ExpirationInDays: 7} # expect: unknown

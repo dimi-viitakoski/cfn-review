@@ -1,0 +1,21 @@
+Parameters:
+  Access: {Type: String}
+Resources:
+  Files: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  Given: {Type: "AWS::S3::Bucket"}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultCacheBehavior: {TargetOriginId: site, ViewerProtocolPolicy: redirect-to-https, CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6}
+        Origins:
+          - Id: site
+            DomainName: !GetAtt Files.RegionalDomainName # expect: unknown
+            OriginAccessControlId: !Ref Access
+            S3OriginConfig: {}
+          - Id: other
+            DomainName: !GetAtt Given.RegionalDomainName # expect: unknown
+            S3OriginConfig: {}
+Outputs:
+  Name: {Value: !Ref Given, Export: {Name: example-files}}

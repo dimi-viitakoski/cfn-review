@@ -1,0 +1,11 @@
+Resources:
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  # A key alone does nothing.
+  Key: {Type: "AWS::ApiGateway::ApiKey"}
+  Post:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !GetAtt Api.RootResourceId
+      HttpMethod: POST
+      ApiKeyRequired: true # expect: medium

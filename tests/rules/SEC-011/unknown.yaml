@@ -1,0 +1,7 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  User: {Type: "AWS::IAM::User"}
+  Key: {Type: "AWS::IAM::AccessKey", Condition: Live, Properties: {UserName: !Ref User}} # expect: unknown

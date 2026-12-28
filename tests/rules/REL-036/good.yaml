@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Lake:
+    Type: AWS::S3::Bucket
+  Delivery:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt Lake.Arn
+        RoleARN: arn:aws:iam::123456789012:role/example
+        Prefix: "raw/year=!{timestamp:yyyy}/month=!{timestamp:MM}/"
+        ErrorOutputPrefix: errors/
+  Readings:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: example
+      TableInput:
+        Name: readings
+        Parameters:
+          projection.enabled: "true"
+          storage.location.template: !Sub s3://${Lake}/raw/year=${!year}/month=${!month}/
+        PartitionKeys: [{Name: year, Type: string}, {Name: month, Type: string}]
+        StorageDescriptor:
+          Location: !Sub s3://${Lake}/raw/

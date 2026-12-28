@@ -1,0 +1,16 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Files: {Type: "AWS::Transfer::Server"}
+  Upload:
+    Type: AWS::Route53::RecordSet
+    Condition: Live
+    Properties:
+      HostedZoneName: example.com.
+      Name: upload.example.com
+      Type: CNAME
+      TTL: "300"
+      ResourceRecords:
+        - !GetAtt Files.ServerId # expect: unknown

@@ -1,0 +1,24 @@
+Parameters:
+  Port: {Type: Number}
+Resources:
+  Shared: {Type: "AWS::EC2::SecurityGroup", Properties: {GroupDescription: x}}
+  Tls: {Type: "AWS::EC2::SecurityGroup", Properties: {GroupDescription: x, SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}]}}
+  Shop: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer", Properties: {SecurityGroups: [!Ref Shared]}}
+  Plain:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Shop
+      Port: 80 # expect: unknown
+      Protocol: HTTP
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "200"}}]
+  Blog: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer", Properties: {SecurityGroups: [!Ref Tls]}}
+  Set:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Blog
+      Port: !Ref Port # expect: unknown
+      Protocol: HTTP
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "200"}}]
+# Another stack may open the port.
+Outputs:
+  Group: {Value: !Ref Shared}

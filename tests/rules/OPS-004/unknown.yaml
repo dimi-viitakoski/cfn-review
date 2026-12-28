@@ -1,0 +1,10 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Condition: Maybe
+    Properties:
+      ImageId: ami-0123456789abcdef0 # expect: unknown

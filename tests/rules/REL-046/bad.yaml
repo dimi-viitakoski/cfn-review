@@ -1,0 +1,52 @@
+Resources:
+  Orders: {Type: "AWS::SQS::Queue"}
+  Files: {Type: "AWS::S3::Bucket"}
+  News: {Type: "AWS::SNS::Topic"}
+  Clicks: {Type: "AWS::Kinesis::Stream"}
+  Table: {Type: "AWS::DynamoDB::Table"}
+  Direct:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Environment:
+        Variables:
+          QUEUE: !GetAtt Orders.Arn # expect: high
+          BUCKET: !GetAtt Files.Arn # expect: high
+          TOPIC: !GetAtt News.TopicName # expect: high
+      Code:
+        ZipFile: |
+          import boto3, os
+          boto3.client("sqs").send_message(QueueUrl=os.environ["QUEUE"], MessageBody="x")
+          boto3.client("s3").put_object(Bucket=os.getenv("BUCKET"), Key="x")
+          boto3.resource("sns").Topic(os.environ["TOPIC"]).publish(Message="x")
+  # Kept under another name first.
+  Kept:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Environment:
+        Variables:
+          QUEUE: !GetAtt Orders.Arn # expect: high
+          STREAM: !GetAtt Clicks.Arn # expect: high
+      Code:
+        ZipFile: |
+          const { SQSClient } = require('@aws-sdk/client-sqs');
+          const url = process.env.QUEUE;
+          exports.handler = () => sqs.send(new SendMessageCommand({ QueueUrl: url, MessageBody: 'x' }));
+          kinesis.putRecord({ StreamName: process.env.STREAM, Data: 'x' });
+  # Without the code, only the name of the variable tells.
+  NoCode:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Environment:
+        Variables:
+          QUEUE_URL: !GetAtt Orders.Arn # expect: medium
+          QUEUE_ARN: !GetAtt Orders.Arn
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions:
+        - Name: app
+          Environment:
+            - {Name: QUEUE_URL, Value: !GetAtt Orders.Arn} # expect: medium

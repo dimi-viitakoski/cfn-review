@@ -1,0 +1,45 @@
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  PublicSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  PublicTable: {Type: "AWS::EC2::RouteTable"}
+  Out:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PublicTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  Join:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}
+  # Helps for files in S3, but Ubuntu's packages are not there.
+  FilesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"}
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      UserData: # expect: high
+        Fn::Base64: |
+          #!/bin/bash
+          apt-get update && apt-get install -y nginx
+
+  # A public subnet isn't enough: the servers get no public address. One finding for both groups.
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        UserData: # expect: high
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            sudo -E curl -fsSL -H "Authorization: Bearer $TOKEN" https://example.com/setup-${AWS::Region}.sh | bash
+  Servers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref PublicSubnet]
+      LaunchTemplate: {LaunchTemplateId: !Ref Launch}
+  MoreServers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: [!Ref PublicSubnet]
+      LaunchTemplate: {LaunchTemplateId: !Ref Launch}

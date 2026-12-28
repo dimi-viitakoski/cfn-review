@@ -1,0 +1,16 @@
+Parameters:
+  Stage: {Type: String, Default: test}
+Conditions:
+  Production: !Equals [!Ref Stage, prod]
+Resources:
+  Forgotten: # expect: low
+    Type: AWS::EC2::EIP
+    Properties:
+      Tags: [{Key: Name, Value: !Sub "${Forgotten}"}]
+  # The NAT gateway isn't created with these parameters, but the address is.
+  OnlyNatHasCondition: # expect: low
+    Type: AWS::EC2::EIP
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Condition: Production
+    Properties: {AllocationId: !GetAtt OnlyNatHasCondition.AllocationId}

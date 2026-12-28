@@ -1,0 +1,12 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Web: {Type: "AWS::ECS::Service", Properties: {Cluster: !Ref Cluster, TaskDefinition: example, DesiredCount: 2}}
+  Cluster: {Type: "AWS::ECS::Cluster"}
+  Scaling:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: !Sub service/${Cluster}/${Web.Name}
+      MinCapacity: 2
+      MaxCapacity: 6

@@ -1,0 +1,21 @@
+Resources:
+  Data:
+    Type: AWS::EC2::Volume
+    Properties:
+      Size: 101 # expect: high
+      VolumeType: st1 # expect: high
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 500 # expect: high
+        - DeviceName: /dev/xvdb
+          Ebs:
+            VolumeType: io2 # expect: high
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      AllocatedStorage: "200" # expect: high
+      StorageType: io1 # expect: high

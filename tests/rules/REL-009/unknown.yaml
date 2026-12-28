@@ -1,0 +1,36 @@
+Parameters:
+  Subnet: {Type: "AWS::EC2::Subnet::Id"}
+  Environment: {Type: String}
+Conditions:
+  IsProduction: !Equals [!Ref Environment, prod]
+Resources:
+  Vpc: {Type: "AWS::EC2::VPC"}
+  PrivateSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc}}
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      SubnetId: !Ref Subnet
+      UserData: # expect: unknown
+        Fn::Base64: yum install -y httpd
+  SometimesDownloads:
+    Type: AWS::EC2::Instance
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      UserData: # expect: unknown
+        Fn::Base64: !If [IsProduction, "systemctl start example", "yum install -y httpd"]
+  # IPv6 needs no NAT gateway, and whether the server gets such an address isn't shown.
+  Gateway: {Type: "AWS::EC2::InternetGateway"}
+  Table: {Type: "AWS::EC2::RouteTable"}
+  Out:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref Table, DestinationIpv6CidrBlock: "::/0", GatewayId: !Ref Gateway}
+  NewSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: !Ref Vpc, Ipv6CidrBlock: "2001:db8::/64"}}
+  Join:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref NewSubnet, RouteTableId: !Ref Table}
+  NewServer:
+    Type: AWS::EC2::Instance
+    Properties:
+      SubnetId: !Ref NewSubnet
+      UserData: # expect: unknown
+        Fn::Base64: yum install -y httpd

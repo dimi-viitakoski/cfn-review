@@ -1,0 +1,19 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Failed: {Type: "AWS::SQS::Queue"}
+  Orders: {Type: "AWS::SQS::Queue", Properties: {RedrivePolicy: {deadLetterTargetArn: !GetAtt Failed.Arn, maxReceiveCount: 5}}}
+  Quiet:
+    Type: AWS::CloudWatch::Alarm
+    Condition: Live
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: NumberOfMessagesSent # expect: unknown
+      Dimensions: [{Name: QueueName, Value: !GetAtt Failed.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold

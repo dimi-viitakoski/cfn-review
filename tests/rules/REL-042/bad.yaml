@@ -1,0 +1,31 @@
+Resources:
+  Files: {Type: "AWS::Transfer::Server"}
+  Balancer: {Type: "AWS::ElasticLoadBalancingV2::LoadBalancer"}
+  Upload:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: example.com.
+      Name: upload.example.com
+      Type: CNAME
+      TTL: "300"
+      ResourceRecords:
+        - !GetAtt Files.ServerId # expect: high
+  Shop:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: example.com.
+      Name: shop.example.com
+      Type: CNAME
+      TTL: "300"
+      ResourceRecords:
+        - !Ref Balancer # expect: high
+  Group:
+    Type: AWS::Route53::RecordSetGroup
+    Properties:
+      HostedZoneName: example.com.
+      RecordSets:
+        - Name: www.example.com
+          Type: A
+          AliasTarget:
+            HostedZoneId: !GetAtt Balancer.CanonicalHostedZoneID
+            DNSName: !GetAtt Balancer.LoadBalancerArn # expect: high

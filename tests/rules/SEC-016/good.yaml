@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  MainSecret: {Type: "AWS::SecretsManager::Secret", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {GenerateSecretString: {PasswordLength: 32}}}
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      MasterUsername: example
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${MainSecret}:SecretString:password}}"
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: arn:aws:iam::123456789012:role/example
+      ContainerDefinitions:
+        - Name: web
+          Image: example
+          Memory: 256
+          Secrets:
+            - Name: DB_PASSWORD
+              ValueFrom: !Sub "${AppUserSecret}:password::"
+  AppUserSecret: {Type: "AWS::SecretsManager::Secret", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {GenerateSecretString: {PasswordLength: 32}}}

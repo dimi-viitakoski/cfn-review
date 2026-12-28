@@ -1,0 +1,28 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Website:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: only what visitors need
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  Inside:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: everything is open, but only inside
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 10.0.0.0/8}
+        - {IpProtocol: "-1", SourceSecurityGroupId: !GetAtt Website.GroupId}
+  Partly:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: a wide range is not every port
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 1024, ToPort: 65535, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: icmp, FromPort: -1, ToPort: -1, CidrIp: 0.0.0.0/0}
+        # The end is unknown, but the start already rules out every port.
+        - {IpProtocol: tcp, FromPort: 8000, ToPort: !Ref Unset, CidrIp: 0.0.0.0/0}

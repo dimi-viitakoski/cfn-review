@@ -1,0 +1,15 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Orders: {Type: "AWS::Kinesis::Stream", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {ShardCount: 1}}
+  Billing: {Type: "AWS::Lambda::Function", Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}}}
+  FromOrders:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Orders.Arn
+      FunctionName: !Ref Billing
+      StartingPosition: TRIM_HORIZON
+  # Somebody outside may read it.
+  Shared: {Type: "AWS::Kinesis::Stream", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {ShardCount: 1}}
+  Writer: {Type: "AWS::Lambda::Function", Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}, Environment: {Variables: {STREAM: !Ref Shared}}}}
+Outputs:
+  Shared: {Value: !GetAtt Shared.Arn}

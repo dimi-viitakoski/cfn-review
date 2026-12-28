@@ -1,0 +1,16 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      ReplicationGroupDescription: example
+      Engine: valkey
+      CacheNodeType: cache.t4g.micro
+      AtRestEncryptionEnabled: true
+      TransitEncryptionEnabled: true
+      NumCacheClusters: 2
+      AutomaticFailoverEnabled: true
+      MultiAZEnabled: true
+  Shards: {Type: "AWS::ElastiCache::ReplicationGroup", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {ReplicationGroupDescription: example, Engine: valkey, CacheNodeType: cache.t4g.micro, AtRestEncryptionEnabled: true, TransitEncryptionEnabled: true, NumNodeGroups: 2, ReplicasPerNodeGroup: 1, AutomaticFailoverEnabled: true}}

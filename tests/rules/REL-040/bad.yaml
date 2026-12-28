@@ -1,0 +1,86 @@
+Resources:
+  WorkGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: WorkGroup
+      SecurityGroupEgress: # expect: high
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  ProxyGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ProxyGroup
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt WorkGroup.GroupId
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DatabaseGroup
+      SecurityGroupIngress: # expect: high
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt WorkGroup.GroupId
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      VpcConfig: {SecurityGroupIds: [!Ref WorkGroup], SubnetIds: [subnet-1]}
+      Environment: {Variables: {HOST: !GetAtt Proxy.Endpoint}}
+  Proxy: {Type: "AWS::RDS::DBProxy", Properties: {EngineFamily: MYSQL, VpcSecurityGroupIds: [!Ref ProxyGroup]}}
+  Behind: {Type: "AWS::RDS::DBProxyTargetGroup", Properties: {DBProxyName: !Ref Proxy, DBClusterIdentifiers: [!Ref Database]}}
+  Database: {Type: "AWS::RDS::DBCluster", Properties: {Engine: aurora-mysql, VpcSecurityGroupIds: [!GetAtt DatabaseGroup.GroupId]}}
+  # Not in the VPC at all.
+  Outside: # expect: high
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {HOST: !GetAtt Cache.PrimaryEndPoint.Address}}
+  CacheGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CacheGroup
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 6379
+          ToPort: 6379
+          CidrIp: 10.0.0.0/16
+  Cache: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {SecurityGroupIds: [!Ref CacheGroup]}}
+  FilesGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FilesGroup
+      SecurityGroupIngress: # expect: high
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !GetAtt OtherGroup.GroupId
+  OtherGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: OtherGroup
+  Files: {Type: "AWS::EFS::FileSystem"}
+  Mount: {Type: "AWS::EFS::MountTarget", Properties: {FileSystemId: !Ref Files, SecurityGroups: [!Ref FilesGroup]}}
+  ServerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ServerGroup
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      SecurityGroupIds: [!Ref ServerGroup]
+      UserData:
+        Fn::Base64: !Sub mount -t efs ${Files}:/ /mnt
+  # With a subnet group of its own, a database is private by default.
+  HiddenGroup: {Type: "AWS::EC2::SecurityGroup", Properties: {GroupDescription: x}}
+  Hidden:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: mysql, DBSubnetGroupName: !Ref Places, VPCSecurityGroups: [!Ref HiddenGroup]}
+  HiddenReader: # expect: high
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {HOST: !GetAtt Hidden.Endpoint.Address}}
+  Places: {Type: "AWS::RDS::DBSubnetGroup", Properties: {DBSubnetGroupDescription: x, SubnetIds: [subnet-1, subnet-2]}}

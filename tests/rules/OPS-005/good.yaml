@@ -1,0 +1,23 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  OnCallTopic: {Type: "AWS::SNS::Topic", Properties: {KmsMasterKeyId: "arn:aws:kms:eu-west-1:123456789012:key/example"}}
+  Late:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 600
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref OnCallTopic
+  # These two only feed the one that combines them: by link, and by name.
+  Linked: {Type: "AWS::CloudWatch::Alarm", Properties: {Namespace: AWS/SQS, MetricName: ApproximateAgeOfOldestMessage, Statistic: Maximum, Period: 300, EvaluationPeriods: 1, Threshold: 600, ComparisonOperator: GreaterThanThreshold}}
+  Named: {Type: "AWS::CloudWatch::Alarm", Properties: {AlarmName: example-named, Namespace: AWS/SQS, MetricName: ApproximateAgeOfOldestMessage, Statistic: Maximum, Period: 300, EvaluationPeriods: 1, Threshold: 600, ComparisonOperator: GreaterThanThreshold}}
+  Both:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmRule: !Sub ALARM("${Linked}") AND ALARM("example-named")
+      AlarmActions: [!Ref OnCallTopic]

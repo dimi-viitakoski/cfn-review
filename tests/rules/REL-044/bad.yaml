@@ -1,0 +1,24 @@
+Resources:
+  Reports: {Type: "AWS::S3::Bucket"}
+  Old: {Type: "AWS::S3::Bucket"}
+  App:
+    Type: AWS::IAM::Role
+    Properties:
+      Policies:
+        - PolicyName: use
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !GetAtt Reports.Arn} # expect: high
+              - {Effect: Allow, Action: ["s3:ListBucket", "s3:GetObject"], Resource: !Sub "${Reports.Arn}/*"} # expect: medium
+  Admin:
+    Type: AWS::IAM::Role
+  AdminRights:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [!Ref Admin]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Action: "s3:*", Resource: [!GetAtt Reports.Arn, !Sub "arn:aws:s3:::${Old}"]} # expect: high
+# With only its ARN, nobody can add a policy to it elsewhere.
+Outputs:
+  AppRole: {Value: !GetAtt App.Arn}

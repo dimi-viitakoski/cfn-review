@@ -1,0 +1,9 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Files:
+    Type: AWS::Transfer::Server
+    Properties:
+      EndpointType: VPC
+      EndpointDetails: {VpcId: vpc-0123456789abcdef0, SubnetIds: [subnet-0123456789abcdef0]}
+      Protocols: [!Ref Choice] # expect: unknown

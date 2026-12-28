@@ -1,0 +1,15 @@
+Resources:
+  Worker: {Type: "AWS::Lambda::Function", Properties: {Timeout: 60}}
+  Failed:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 345600 # expect: medium
+  Orders:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      VisibilityTimeout: 60 # expect: low
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Failed.Arn
+        maxReceiveCount: 1 # expect: medium
+  FromOrders: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt Orders.Arn}}

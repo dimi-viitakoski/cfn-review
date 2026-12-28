@@ -1,0 +1,31 @@
+Parameters:
+  Often: {Type: String}
+Resources:
+  Plan:
+    Type: AWS::Backup::BackupPlan
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupPlan:
+        BackupPlanName: example
+        BackupPlanRule: [{RuleName: daily, TargetBackupVault: Default, ScheduleExpression: "cron(0 3 * * ? *)"}]
+  Orders:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      Tags: [{Key: Backup, Value: !Ref Often}]
+  Tagged:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref Plan
+      BackupSelection:
+        SelectionName: tagged
+        IamRoleArn: arn:aws:iam::123456789012:role/example
+        ListOfTags: # expect: unknown
+          - ConditionType: STRINGEQUALS
+            ConditionKey: Backup
+            ConditionValue: daily

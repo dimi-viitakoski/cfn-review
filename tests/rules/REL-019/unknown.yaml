@@ -1,0 +1,9 @@
+Parameters:
+  Policy: {Type: String}
+Resources:
+  Worker: {Type: "AWS::Lambda::Function"}
+  Orders:
+    Type: AWS::SQS::Queue
+    Properties:
+      RedrivePolicy: !Ref Policy # expect: unknown
+  FromQueue: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt Orders.Arn}}

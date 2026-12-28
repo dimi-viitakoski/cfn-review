@@ -1,0 +1,7 @@
+Resources:
+  Role: {Type: "AWS::IAM::Role"}
+  Key:
+    Type: AWS::KMS::Key
+    Properties:
+      KeyPolicy: # expect: high
+        Statement: [{Effect: Allow, Principal: {AWS: !GetAtt Role.Arn}, Action: ["kms:Encrypt", "kms:Decrypt"], Resource: "*"}]

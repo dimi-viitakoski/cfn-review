@@ -1,0 +1,131 @@
+Resources:
+  # Open: the second lock is switched off.
+  Website:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: {BlockPublicPolicy: false, RestrictPublicBuckets: false}
+  WebsitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Website
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: high
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${Website.Arn}/*"
+
+  # Not open, but the deployment fails.
+  Default: {Type: "AWS::S3::Bucket"}
+  DefaultPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Default
+      PolicyDocument:
+        Statement: # expect: high
+          Effect: Allow
+          Principal: {AWS: "*"}
+          Action: s3:GetObject
+          Resource: !Sub "${Default.Arn}/*"
+
+  Queue: {Type: "AWS::SQS::Queue"}
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Statement:
+          # HTTPS says how they connect, not who they are.
+          - Effect: Allow # expect: high
+            Principal: {AWS: ["arn:aws:iam::123456789012:root", "*"]}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: {Bool: {"aws:SecureTransport": "true"}}
+          - Effect: Deny
+            Principal: "*"
+            Action: sqs:*
+            Resource: !GetAtt Queue.Arn
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  Topic: {Type: "AWS::SNS::Topic"}
+  TopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Topic]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: high
+            Principal: "*"
+            Action: sns:Publish
+            Resource: !Ref Topic
+
+  # Public on purpose: unlocked, a website, and only for reading.
+  PublicSite:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration: {IndexDocument: index.html}
+      PublicAccessBlockConfiguration: {BlockPublicPolicy: false, RestrictPublicBuckets: false}
+  PublicSitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PublicSite
+      PolicyDocument:
+        Statement:
+          - Effect: Allow # expect: low
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${PublicSite.Arn}/*"
+          - Effect: Allow # expect: high
+            Principal: "*"
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "${PublicSite.Arn}/*"
+
+  # No address of its own, and still every AWS account may call it.
+  Function: {Type: "AWS::Lambda::Function"}
+  Everybody:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Function, Action: "lambda:InvokeFunction", Principal: "*"} # expect: high
+
+  # Policies that are part of the resource, or have a type of their own.
+  Vault:
+    Type: AWS::Backup::BackupVault
+    Properties:
+      AccessPolicy:
+        Statement:
+          - {Effect: Allow, Principal: "*", Action: "backup:StartBackupJob", Resource: "*"} # expect: high
+  Search:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      AccessPolicies:
+        Statement:
+          - {Effect: Allow, Principal: {AWS: "*"}, Action: "es:*", Resource: "*"} # expect: high
+  SearchInside:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      VPCOptions: {SubnetIds: [subnet-1]}
+      AccessPolicies:
+        Statement:
+          - {Effect: Allow, Principal: {AWS: "*"}, Action: "es:*", Resource: "*"} # expect: medium
+  Bus:
+    Type: AWS::Events::EventBusPolicy
+    Properties:
+      Statement: {Effect: Allow, Principal: "*", Action: "events:PutEvents", Resource: "*"} # expect: high
+  # All but one, or a condition on something else, is still everyone.
+  QueueForAll: {Type: "AWS::SQS::Queue"}
+  NamesTheException:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref QueueForAll]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: "*", Action: "sqs:*", Resource: "*", Condition: {StringNotEquals: {"aws:PrincipalAccount": "123456789012"}}} # expect: high
+          - {Effect: Allow, NotPrincipal: {AWS: "arn:aws:iam::123456789012:root"}, Action: "sqs:*", Resource: "*"} # expect: high
+  # A Deny for one account keeps nobody else out.
+  RefusesOne:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref QueueForAll]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: "*", Action: "sqs:*", Resource: "*"} # expect: high
+          - {Effect: Deny, Principal: "*", Action: "sqs:*", Resource: "*", Condition: {StringEquals: {"aws:PrincipalAccount": "123456789012"}}}

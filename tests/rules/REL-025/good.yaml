@@ -1,0 +1,14 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  NightlyLoad: {Type: "AWS::Glue::Job", Properties: {Role: "arn:aws:iam::123456789012:role/example", GlueVersion: "5.0", Command: {Name: glueetl, ScriptLocation: "s3://example/load.py"}}}
+  Nightly:
+    Type: AWS::Glue::Trigger
+    Properties:
+      Type: SCHEDULED
+      Schedule: cron(0 3 * * ? *)
+      StartOnCreation: true
+      Actions:
+        - JobName: !Ref NightlyLoad
+  # Started by its name.
+  Named: {Type: "AWS::Glue::Job", Properties: {Name: example-named, Role: "arn:aws:iam::123456789012:role/example", GlueVersion: "5.0", Command: {Name: glueetl, ScriptLocation: "s3://example/load.py"}}}
+  ByHand: {Type: "AWS::Glue::Trigger", Properties: {Type: ON_DEMAND, Actions: [{JobName: example-named}]}}

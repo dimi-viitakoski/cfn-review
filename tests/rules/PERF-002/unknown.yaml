@@ -1,0 +1,35 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  SizeNotKnown:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: !Ref Unset # expect: unknown
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+      Tags: [{Key: team, Value: owned, PropagateAtLaunch: true}]
+  MaybeScheduled:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: 1
+      MaxSize: 4 # expect: unknown
+      AvailabilityZones: !GetAZs ""
+      LaunchTemplate: {LaunchTemplateId: lt-0123456789abcdef0, Version: "1"}
+  Morning:
+    Type: AWS::AutoScaling::ScheduledAction
+    Condition: Maybe
+    Properties: {AutoScalingGroupName: !Ref MaybeScheduled, DesiredCapacity: 3, Recurrence: 0 8 * * *}
+  Service:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: ecs
+      ScalableDimension: ecs:service:DesiredCount
+      ResourceId: service/example/Service
+      MinCapacity: 1
+      MaxCapacity: 4 # expect: unknown
+  SomePolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties: {ServiceNamespace: ecs, ResourceId: !Ref Unset}

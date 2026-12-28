@@ -1,0 +1,7 @@
+Resources:
+  Group: # expect: critical
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties: {MinSize: "1", MaxSize: "19"}
+  # Counted in the same finding: together 20.
+  Server:
+    Type: AWS::EC2::Instance

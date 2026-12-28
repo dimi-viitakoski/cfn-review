@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Name: {Type: String, Default: example-shared}
+Resources:
+  Website: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  WebsitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Website
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${Website.Arn}/*
+          - Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt Website.Arn, !Sub "arn:aws:s3:::${Website}/*"]
+            Condition: {Bool: {"aws:SecureTransport": false}}
+  # The bucket has its name from the same parameter.
+  Shared: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain, Properties: {BucketName: !Ref Name}}
+  SharedPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Shared
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: config.amazonaws.com}, Action: "s3:PutObject", Resource: !Sub "arn:aws:s3:::${Name}/*"}]
+  # One policy for two queues: each statement may be about one of them.
+  First: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 86400}}
+  Second: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 86400}}
+  Both:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref First, !Ref Second]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: s3.amazonaws.com}, Action: "sqs:SendMessage", Resource: !GetAtt First.Arn}
+          - {Effect: Allow, Principal: {Service: s3.amazonaws.com}, Action: "sqs:SendMessage", Resource: !GetAtt Second.Arn}

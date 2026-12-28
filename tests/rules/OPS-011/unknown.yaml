@@ -1,0 +1,12 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Cluster:
+    Type: AWS::EKS::Cluster
+    Properties:
+      RoleArn: arn:aws:iam::123456789012:role/example
+      Logging:
+        ClusterLogging:
+          EnabledTypes: [{Type: !Ref Choice}] # expect: unknown
+      ResourcesVpcConfig:
+        SubnetIds: [subnet-0123456789abcdef0, subnet-0123456789abcdef1]

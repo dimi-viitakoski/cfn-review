@@ -1,0 +1,12 @@
+Resources:
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "def handler(event, context): pass"}
+      Role: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole"
+  # The lab allows roles that belong to a service.
+  ForScaling:
+    Type: AWS::IAM::ServiceLinkedRole
+    Properties: {AWSServiceName: autoscaling.amazonaws.com}

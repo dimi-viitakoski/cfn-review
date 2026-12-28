@@ -1,0 +1,24 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  IsProduction: !Equals [!Ref Stage, production]
+Resources:
+  Network: # expect: unknown
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters:
+        Size: !Ref Stage
+  Maybe:
+    Type: AWS::CloudFormation::Stack
+    Condition: IsProduction
+    Properties:
+      TemplateURL: ./nested/network.yaml
+      Parameters: # expect: unknown
+        Public: "yes"
+  Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Example
+      VpcId: !If [IsProduction, !GetAtt Network.Outputs.Vpc, vpc-example]

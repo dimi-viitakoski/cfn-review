@@ -1,0 +1,18 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Policy:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: example
+      FirewallPolicy:
+        StatelessDefaultActions: ["aws:forward_to_sfe"]
+        StatelessFragmentDefaultActions: ["aws:forward_to_sfe"]
+  # The default is only for what its own rules don't match.
+  WithRules:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: other
+      FirewallPolicy:
+        StatelessDefaultActions: ["aws:pass"]
+        StatelessFragmentDefaultActions: ["aws:forward_to_sfe"]
+        StatelessRuleGroupReferences: [{Priority: 1, ResourceArn: "arn:aws:network-firewall:eu-west-1:123456789012:stateless-rulegroup/example"}]

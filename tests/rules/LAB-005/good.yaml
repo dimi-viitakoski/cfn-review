@@ -1,0 +1,30 @@
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t3.small
+      AllocatedStorage: "20"
+      MasterUsername: example
+      ManageMasterUserPassword: true
+      MonitoringInterval: 0
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData: {ImageId: ami-0123456789abcdef0, InstanceType: t3.small}
+  # Several types, but all On-Demand.
+  Group:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      AvailabilityZones: !GetAZs ""
+      MinSize: "1"
+      MaxSize: "2"
+      MixedInstancesPolicy:
+        InstancesDistribution: {OnDemandPercentageAboveBaseCapacity: 100}
+        LaunchTemplate:
+          LaunchTemplateSpecification:
+            LaunchTemplateId: !Ref Template
+            Version: !GetAtt Template.LatestVersionNumber
+          Overrides: [{InstanceType: t3.small}, {InstanceType: t3a.small}]

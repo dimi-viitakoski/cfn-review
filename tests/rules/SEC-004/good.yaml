@@ -1,0 +1,79 @@
+Resources:
+  Queue: {Type: "AWS::SQS::Queue"}
+  Orders: {Type: "AWS::SNS::Topic"}
+
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition:
+              ArnLike:
+                aws:SourceArn: !Ref Orders
+          # Condition keys may be written in any case.
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: {StringEquals: {"AWS:SourceAccount": !Ref "AWS::AccountId"}}
+          # An account, not a service.
+          - Effect: Allow
+            Principal: {AWS: "arn:aws:iam::123456789012:root"}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+
+  # The second statement refuses every other source.
+  GuardedPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Queue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: sns.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+          - Effect: Deny
+            Principal: "*"
+            Action: sqs:SendMessage
+            Resource: !GetAtt Queue.Arn
+            Condition: {ArnNotLike: {"aws:SourceArn": !Ref Orders}}
+
+  # AWS doesn't show a source condition for EventBridge on a topic.
+  TopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Orders]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref Orders
+
+  # Only one distribution. Other services on a bucket are left out.
+  Site: {Type: "AWS::S3::Bucket", DeletionPolicy: Delete, UpdateReplacePolicy: Delete}
+  SitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Site
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${Site.Arn}/*"
+            Condition: {StringEquals: {"AWS:SourceArn": "arn:aws:cloudfront::123456789012:distribution/EXAMPLE"}}
+          - Effect: Allow
+            Principal: {Service: logging.s3.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "${Site.Arn}/logs/*"

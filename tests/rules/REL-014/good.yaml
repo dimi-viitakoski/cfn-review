@@ -1,0 +1,114 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Files: {Type: "AWS::S3::Bucket", DeletionPolicy: Retain, UpdateReplacePolicy: Retain}
+  Orders: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 86400, VisibilityTimeout: 180}}
+  Images: {Type: "AWS::ECR::Repository"}
+  Login: {Type: "AWS::SecretsManager::Secret", Properties: {GenerateSecretString: {}}}
+  Logs: {Type: "AWS::Logs::LogGroup", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {RetentionInDays: 30}}
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+  WorkerRights:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref WorkerRole
+      PolicyName: read-orders
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - sqs:ReceiveMessage
+              - sqs:DeleteMessage
+              - sqs:GetQueueAttributes
+            Resource: !GetAtt Orders.Arn
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkerRole.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 30
+      Code: {ZipFile: "def handler(event, context): pass"}
+  FromQueue:
+    Type: AWS::Lambda::EventSourceMapping
+    DependsOn: WorkerRights
+    Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt Orders.Arn}
+  # A role from outside may well have the right.
+  FromElsewhere:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Runtime: python3.13
+      Handler: index.handler
+      Code: {ZipFile: "def handler(event, context): pass"}
+      VpcConfig: {SubnetIds: [subnet-12345678], SecurityGroupIds: [sg-12345678]}
+  TaskStart:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: start
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "ecr:GetAuthorizationToken", Resource: "*"}
+              - {Effect: Allow, Action: ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"], Resource: !GetAtt Images.Arn}
+              - {Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !Ref Login}
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logs.Arn}
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: !GetAtt TaskStart.Arn
+      ContainerDefinitions:
+        - Name: app
+          Image: !Sub "${Images.RepositoryUri}:1.0"
+          Memory: 512
+          Secrets: [{Name: PASSWORD, ValueFrom: !Ref Login}]
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: {awslogs-group: !Ref Logs, awslogs-region: !Ref "AWS::Region", awslogs-stream-prefix: app}
+  # AWS Config may also write as a service, when the bucket lets it.
+  ConfigRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: config.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWS_ConfigRole]
+  FilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: config.amazonaws.com}
+            Action: s3:PutObject
+            Resource: !Sub "${Files.Arn}/*"
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}}
+  Recorder: {Type: "AWS::Config::ConfigurationRecorder", Properties: {RoleARN: !GetAtt ConfigRole.Arn}}
+  Channel: {Type: "AWS::Config::DeliveryChannel", Properties: {S3BucketName: !Ref Files}}
+  FlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: call
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: "lambda:InvokeFunction", Resource: [!GetAtt Worker.Arn, !Sub "${Worker.Arn}:*"]}]
+  Flow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      RoleArn: !GetAtt FlowRole.Arn
+      DefinitionString: !Sub '{"StartAt": "A", "States": {"A": {"Type": "Task", "Resource": "${Worker.Arn}", "End": true}}}'

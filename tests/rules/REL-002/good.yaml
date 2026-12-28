@@ -1,0 +1,126 @@
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.1.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.2.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}
+  PrivateTableA:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  LinkA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivateTableA}
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.3.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}
+  PrivateTableB:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  LinkB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivateTableB}
+  FirstAddress:
+    Type: AWS::EC2::EIP
+    Properties: {Domain: vpc}
+  SecondAddress:
+    Type: AWS::EC2::EIP
+    Properties: {Domain: vpc}
+  NatInFirstZone:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref PublicSubnetA, AllocationId: !GetAtt FirstAddress.AllocationId}
+  RouteA:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatInFirstZone
+  NatInSecondZone:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId: !Ref PublicSubnetB
+      AllocationId: !GetAtt SecondAddress.AllocationId
+  RouteInSecondZone:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatInSecondZone
+
+  # In a second VPC, one regional NAT gateway serves both zones by itself.
+  OtherVpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.1.0.0/16}
+  RegionalNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {VpcId: !Ref OtherVpc, AvailabilityMode: regional}
+  OtherTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref OtherVpc}
+  OtherRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref OtherTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref RegionalNat
+  OtherSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref OtherVpc
+      CidrBlock: 10.1.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+  OtherSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref OtherVpc
+      CidrBlock: 10.1.1.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+  OtherLinkA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref OtherSubnetA, RouteTableId: !Ref OtherTable}
+  OtherLinkB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref OtherSubnetB, RouteTableId: !Ref OtherTable}
+  # One NAT gateway is enough here: nothing runs in the subnet of the other zone.
+  Small:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.1.0.0/16}
+  SmallPublic:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Small, CidrBlock: 10.1.0.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  SmallUsed:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Small, CidrBlock: 10.1.1.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  SmallEmpty:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Small, CidrBlock: 10.1.2.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}
+  SmallTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Small}
+  SmallUsedLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SmallUsed, RouteTableId: !Ref SmallTable}
+  SmallEmptyLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SmallEmpty, RouteTableId: !Ref SmallTable}
+  SmallAddress:
+    Type: AWS::EC2::EIP
+    Properties: {Domain: vpc}
+  SmallNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref SmallPublic, AllocationId: !GetAtt SmallAddress.AllocationId}
+  SmallRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref SmallTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref SmallNat
+  Server:
+    Type: AWS::EC2::Instance
+    Properties: {ImageId: ami-0123456789abcdef0, InstanceType: t4g.micro, SubnetId: !Ref SmallUsed}

@@ -1,0 +1,18 @@
+Parameters:
+  Containers: {Type: String}
+  Choice: {Type: String}
+Resources:
+  App:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: example
+      ContainerDefinitions:
+        - Name: app
+          Image: public.ecr.aws/nginx/nginx:1.27
+          Memory: 256
+          Privileged: !Ref Choice # expect: unknown
+  # Nothing is known about any of its containers.
+  Elsewhere:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions: !Ref Containers # expect: unknown

@@ -1,0 +1,11 @@
+Resources:
+  Service: # expect: medium
+    Type: AWS::ECS::Service
+  TurnedOff:
+    Type: AWS::ECS::Service
+    Properties:
+      DeploymentController: {Type: ECS}
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker:
+          Enable: false # expect: medium
+          Rollback: true

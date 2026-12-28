@@ -1,0 +1,33 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Files: {Type: "AWS::Transfer::Server"}
+  Address: {Type: "AWS::EC2::EIP"}
+  Upload:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: example.com.
+      Name: upload.example.com
+      Type: CNAME
+      TTL: "300"
+      ResourceRecords:
+        - !Sub ${Files.ServerId}.server.transfer.${AWS::Region}.amazonaws.com
+  # For an Elastic IP, Ref is the address itself.
+  Shop:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: example.com.
+      Name: shop.example.com
+      Type: A
+      TTL: "300"
+      ResourceRecords:
+        - !Ref Address
+  # Any text is fine here.
+  Note:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: example.com.
+      Name: note.example.com
+      Type: TXT
+      TTL: "300"
+      ResourceRecords:
+        - !Sub "\"${Files.ServerId}\""

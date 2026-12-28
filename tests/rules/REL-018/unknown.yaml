@@ -1,0 +1,14 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  FailedOrders: {Type: "AWS::SQS::Queue"}
+  Orders: {Type: "AWS::SQS::Queue", Properties: {RedrivePolicy: {deadLetterTargetArn: !GetAtt FailedOrders.Arn, maxReceiveCount: 5}}}
+  Worker: {Type: "AWS::Lambda::Function"}
+  FromQueue:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: Live
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt FailedOrders.Arn # expect: unknown

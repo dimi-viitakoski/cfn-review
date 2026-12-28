@@ -1,0 +1,6 @@
+Resources:
+  Reports:
+    Type: AWS::RedshiftServerless::Workgroup
+    Properties:
+      WorkgroupName: example
+      PubliclyAccessible: true # expect: high

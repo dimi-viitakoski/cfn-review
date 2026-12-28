@@ -1,0 +1,52 @@
+Parameters:
+  Service: {Type: String}
+Resources:
+  News: {Type: "AWS::SNS::Topic"}
+  Orders: {Type: "AWS::SQS::Queue"}
+  OrdersPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Orders]
+      PolicyDocument:
+        Statement: {Effect: Allow, Principal: {Service: !Ref Service}, Action: "sqs:SendMessage", Resource: "*"}
+  Subscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref News
+      Protocol: sqs
+      Endpoint: !GetAtt Orders.Arn # expect: unknown
+
+  # An ACL is the older way to let S3 in. Then nothing is said.
+  OldWay:
+    Type: AWS::S3::Bucket
+    Properties: {AccessControl: LogDeliveryWrite}
+  LoggedTheOldWay:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: {DestinationBucketName: !Ref OldWay}
+  # Its name is another one than in the policy, as far as that can be seen.
+  OtherName:
+    Type: AWS::S3::Bucket
+    Properties: {BucketName: !Sub "${Service}-logs"}
+  OtherNamePolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref OtherName
+      PolicyDocument:
+        Statement: {Effect: Allow, Principal: {Service: logging.s3.amazonaws.com}, Action: "s3:PutObject", Resource: !Sub "arn:aws:s3:::${AWS::AccountId}-logs/*"}
+  LoggedInOtherName:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: # expect: unknown
+        DestinationBucketName: !Ref OtherName
+
+  # Another stack gets its name, and may add the policy.
+  SharedLogs:
+    Type: AWS::S3::Bucket
+  LoggedInShared:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: # expect: unknown
+        DestinationBucketName: !Ref SharedLogs
+Outputs:
+  SharedLogs: {Value: !Ref SharedLogs, Export: {Name: shared-logs}}

@@ -1,0 +1,8 @@
+Parameters:
+  Choice: {Type: String}
+Conditions:
+  OwnRole: !Equals [!Ref Choice, "yes"]
+Resources:
+  AppRole: # expect: unknown
+    Type: AWS::IAM::Role
+    Condition: OwnRole

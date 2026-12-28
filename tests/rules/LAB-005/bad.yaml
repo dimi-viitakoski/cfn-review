@@ -1,0 +1,29 @@
+Resources:
+  Database:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      MonitoringInterval: 60 # expect: high
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Properties:
+      CloudWatchLogsLogGroupArn: !GetAtt Logs.Arn # expect: high
+  Logs:
+    Type: AWS::Logs::LogGroup
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        InstanceMarketOptions:
+          MarketType: spot # expect: high
+  Configuration:
+    Type: AWS::AutoScaling::LaunchConfiguration
+    Properties:
+      SpotPrice: "0.05" # expect: high
+  Group:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MixedInstancesPolicy:
+        InstancesDistribution:
+          OnDemandPercentageAboveBaseCapacity: 50 # expect: high
+  Fleet: # expect: high
+    Type: AWS::EC2::EC2Fleet

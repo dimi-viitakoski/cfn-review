@@ -1,0 +1,6 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Database: {Type: "AWS::RDS::DBInstance", DeletionPolicy: Delete, Condition: Live} # expect: unknown

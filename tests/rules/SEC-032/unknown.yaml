@@ -1,0 +1,12 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Reports:
+    Type: AWS::Redshift::Cluster
+    Properties:
+      ClusterType: single-node
+      NodeType: ra3.xlplus
+      DBName: example
+      MasterUsername: example
+      ManageMasterPassword: true
+      EnhancedVpcRouting: !Ref Choice # expect: unknown

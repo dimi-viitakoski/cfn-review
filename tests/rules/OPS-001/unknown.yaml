@@ -1,0 +1,11 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Production: !Equals [!Ref Unset, prod]
+Resources:
+  Worker: # expect: unknown
+    Type: AWS::Lambda::Function
+  OnlyInProduction:
+    Type: AWS::CloudWatch::Alarm
+    Condition: Production
+    Properties: {Namespace: AWS/Lambda, MetricName: Errors}

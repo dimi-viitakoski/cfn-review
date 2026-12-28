@@ -1,0 +1,13 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Api: {Type: "AWS::ApiGateway::RestApi"}
+  GetOrders:
+    Type: AWS::ApiGateway::Method
+    Condition: Maybe
+    Properties: {RestApiId: !Ref Api, HttpMethod: GET}
+  Deployment: # expect: unknown
+    Type: AWS::ApiGateway::Deployment
+    Properties: {RestApiId: !Ref Api}

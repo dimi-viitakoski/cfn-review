@@ -1,0 +1,13 @@
+Parameters:
+  More: {Type: CommaDelimitedList}
+Resources:
+  Orders: {Type: "AWS::DynamoDB::Table"}
+  WorkRole: {Type: "AWS::IAM::Role", Properties: {ManagedPolicyArns: !Ref More}}
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkRole.Arn
+      Environment:
+        Variables:
+          TABLE: !Ref Orders # expect: unknown
+      Code: {ZipFile: "import boto3; table.scan()"}

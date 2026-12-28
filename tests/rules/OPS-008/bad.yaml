@@ -1,0 +1,3 @@
+Resources:
+  SecurityHeaders: {Type: "AWS::CloudFront::ResponseHeadersPolicy"} # expect: medium
+  Firewall: {Type: "AWS::WAFv2::WebACL"} # expect: medium

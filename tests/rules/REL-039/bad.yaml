@@ -1,0 +1,62 @@
+Resources:
+  Orders: {Type: "AWS::DynamoDB::Table"}
+  Reports: {Type: "AWS::S3::Bucket"}
+  Archive: {Type: "AWS::S3::Bucket"}
+  News: {Type: "AWS::SNS::Topic"}
+  Database: {Type: "AWS::RDS::DBCluster", Properties: {ManageMasterUserPassword: true}}
+  WorkRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies:
+        - PolicyName: work
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "dynamodb:GetItem", Resource: !GetAtt Orders.Arn}
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Reports.Arn}/*"}
+  # The code shows what it needs.
+  Remove:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkRole.Arn
+      Environment:
+        Variables:
+          TABLE: !Ref Orders # expect: high
+          BUCKET: !Ref Archive # expect: high
+      Code:
+        ZipFile: |
+          import boto3
+          table.get_item(Key=key)
+          table.delete_item(Key=key)
+          boto3.client("s3").put_object(Bucket=bucket, Key="a", Body=b"")
+  # The code isn't here, but the role can't do anything with these two.
+  Elsewhere:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkRole.Arn
+      Environment:
+        Variables:
+          TABLE: !Ref Orders
+          TOPIC: !Ref News # expect: medium
+          SECRET: !GetAtt Database.MasterUserSecret.SecretArn # expect: medium
+  JobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies:
+        - PolicyName: work
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Reports.Arn}/done/*"}
+  Job:
+    Type: AWS::Batch::JobDefinition
+    Properties:
+      ContainerProperties:
+        JobRoleArn: !GetAtt JobRole.Arn
+        Command:
+          - work
+          - !Sub s3://${Reports}/new/list.csv # expect: high
+          - --output
+          - !Sub s3://${Reports}/done/ # expect: high

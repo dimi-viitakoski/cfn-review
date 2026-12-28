@@ -1,0 +1,5 @@
+Resources:
+  Users: {Type: "AWS::Cognito::UserPool"} # expect: high
+  Client: {Type: "AWS::Cognito::UserPoolClient", Properties: {UserPoolId: !Ref Users}}
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  List: {Type: "AWS::ApiGateway::Method", Properties: {RestApiId: !Ref Api, HttpMethod: GET, AuthorizationType: NONE}}

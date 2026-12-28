@@ -1,0 +1,161 @@
+Resources:
+  News: {Type: "AWS::SNS::Topic", Properties: {TopicName: example-news}}
+  # Nothing lets the topic in.
+  NoPolicy: {Type: "AWS::SQS::Queue"}
+  ToNoPolicy:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref News
+      Protocol: sqs
+      Endpoint: !GetAtt NoPolicy.Arn # expect: high
+
+  # The policy lets in a topic with another name.
+  WrongSender: {Type: "AWS::SQS::Queue"}
+  WrongSenderPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref WrongSender]
+      PolicyDocument:
+        Statement:
+          Effect: Allow
+          Principal: {Service: sns.amazonaws.com}
+          Action: sqs:SendMessage
+          Resource: !GetAtt WrongSender.Arn
+          Condition: {ArnEquals: {"aws:SourceArn": !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:example-old"}}
+  ToWrongSender:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref News
+      Protocol: sqs
+      Endpoint: !GetAtt WrongSender.Arn # expect: high
+
+  # Another service is let in, not EventBridge, and nobody for the lost events.
+  Lost: {Type: "AWS::SQS::Queue"}
+  Alerts: {Type: "AWS::SNS::Topic"}
+  AlertsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alerts]
+      PolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: s3.amazonaws.com}, Action: "sns:Publish", Resource: "*"}]}
+  Daily:
+    Type: AWS::Events::Rule
+    Properties:
+      Targets:
+        - Id: alerts
+          Arn: !Ref Alerts # expect: high
+          DeadLetterConfig:
+            Arn: !GetAtt Lost.Arn # expect: high
+
+  Uploads:
+    Type: AWS::S3::Bucket
+    Properties:
+      NotificationConfiguration:
+        QueueConfigurations:
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt NoPolicy.Arn # expect: high
+
+  # The standard key can't let CloudWatch in. One finding, although there are two alarms.
+  Pager:
+    Type: AWS::SNS::Topic
+    Properties:
+      KmsMasterKeyId: alias/aws/sns # expect: high
+  Errors: {Type: "AWS::CloudWatch::Alarm", Properties: {AlarmActions: [!Ref Pager]}}
+  Delays: {Type: "AWS::CloudWatch::Alarm", Properties: {AlarmActions: [!Ref Pager]}}
+
+  # The trail writes in a folder that the policy doesn't mention.
+  TrailFiles: {Type: "AWS::S3::Bucket"}
+  TrailPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TrailFiles
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: cloudtrail.amazonaws.com}, Action: "s3:GetBucketAcl", Resource: !GetAtt TrailFiles.Arn}
+          - {Effect: Allow, Principal: {Service: cloudtrail.amazonaws.com}, Action: "s3:PutObject", Resource: !Sub "${TrailFiles.Arn}/AWSLogs/${AWS::AccountId}/*"}
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Properties:
+      S3BucketName: !Ref TrailFiles # expect: high
+      S3KeyPrefix: audit
+
+  Pages: {Type: "AWS::S3::Bucket"}
+  Access: {Type: "AWS::CloudFront::OriginAccessControl"}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Origins:
+          - Id: pages
+            DomainName: !GetAtt Pages.RegionalDomainName # expect: high
+            OriginAccessControlId: !GetAtt Access.Id
+
+  # One policy for two queues, but only the first one lets EventBridge in.
+  Fast: {Type: "AWS::SQS::Queue"}
+  Slow: {Type: "AWS::SQS::Queue"}
+  BothPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Fast, !Ref Slow]
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: events.amazonaws.com}, Action: "sqs:SendMessage", Resource: !GetAtt Fast.Arn}
+          - {Effect: Allow, Principal: {Service: s3.amazonaws.com}, Action: "sqs:SendMessage", Resource: !GetAtt Slow.Arn}
+  Hourly:
+    Type: AWS::Events::Rule
+    Properties:
+      Targets:
+        - {Id: fast, Arn: !GetAtt Fast.Arn}
+        - {Id: slow, Arn: !GetAtt Slow.Arn} # expect: high
+
+  # The log policy names CloudWatch Logs itself, not the service that writes.
+  Search:
+    Type: AWS::OpenSearchService::Domain
+    Properties:
+      LogPublishingOptions: # expect: high
+        INDEX_SLOW_LOGS: {Enabled: true, CloudWatchLogsLogGroupArn: !GetAtt SlowLogs.Arn}
+  SlowLogs: {Type: "AWS::Logs::LogGroup"}
+  LogPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: example
+      PolicyDocument: !Sub |
+        {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "logs.amazonaws.com"},
+        "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": "${SlowLogs.Arn}:*"}]}
+
+  # Only the load balancer may write there.
+  AccessLogs: {Type: "AWS::S3::Bucket"}
+  AccessLogsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AccessLogs
+      PolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: logdelivery.elasticloadbalancing.amazonaws.com}, Action: "s3:PutObject", Resource: !Sub "${AccessLogs.Arn}/*"}
+  Logged:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: # expect: medium
+        DestinationBucketName: !Ref AccessLogs
+  LoggedInItself:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: {LogFilePrefix: logs/} # expect: medium
+
+  # The policy is right, but S3 can't use this encryption for the logs.
+  WithKms:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms # expect: medium
+  WithKmsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WithKms
+      PolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: logging.s3.amazonaws.com}, Action: "s3:PutObject", Resource: !Sub "${WithKms.Arn}/*"}]
+  LoggedWithKms:
+    Type: AWS::S3::Bucket
+    Properties:
+      LoggingConfiguration: {DestinationBucketName: !Ref WithKms}

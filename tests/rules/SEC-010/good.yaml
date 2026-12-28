@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  DatabaseUser: {Type: String, NoEcho: true}
+Resources:
+  DatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {GenerateSecretString: {PasswordLength: 32}}
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-0123456789abcdef0
+      InstanceType: t3.micro
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          aws secretsmanager get-secret-value --secret-id ${DatabaseSecret} --region ${AWS::Region}
+  # A user name is no secret.
+  Other: {Type: "AWS::EC2::Instance", Properties: {ImageId: ami-0123456789abcdef0, InstanceType: t3.micro, UserData: {"Fn::Base64": !Sub "echo ${DatabaseUser}"}}}

@@ -1,0 +1,323 @@
+Parameters:
+  Definition: {Type: String, Default: x}
+Resources:
+  Files: {Type: "AWS::S3::Bucket", Properties: {BucketName: example-files}}
+  Other: {Type: "AWS::S3::Bucket"}
+  Orders: {Type: "AWS::SQS::Queue"}
+  Clicks: {Type: "AWS::Kinesis::Stream"}
+  Images: {Type: "AWS::ECR::Repository"}
+  Login: {Type: "AWS::SecretsManager::Secret"}
+  Table: {Type: "AWS::DynamoDB::Table"}
+
+  # Writes logs, but may not read the queue or make network interfaces.
+  LogsOnly:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+  Worker: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt LogsOnly.Arn}}
+  FromQueue:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt Orders.Arn # expect: high
+  FromStream:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt Clicks.Arn # expect: high
+  Inside:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt LogsOnly.Arn # expect: high
+      VpcConfig: {SubnetIds: [subnet-1], SecurityGroupIds: [sg-1]}
+
+  # The table is allowed, but its stream has an ARN of its own.
+  TableOnly:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "dynamodb:*", Resource: !GetAtt Table.Arn}]}}]
+  Changes: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt TableOnly.Arn}}
+  FromTable:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Changes
+      EventSourceArn: !GetAtt Table.StreamArn # expect: high
+
+  # Made for another service.
+  ForServers:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  Lost: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt ForServers.Arn}} # expect: high
+
+  # May write logs, but not get the image or the secret.
+  TaskLogs:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "logs:*", Resource: "*"}]}}]
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: !GetAtt TaskLogs.Arn # expect: high
+      ContainerDefinitions:
+        - Name: app
+          Image: !Sub "${Images.RepositoryUri}:1.0"
+          Secrets: [{Name: PASSWORD, ValueFrom: !Ref Login}]
+          LogConfiguration: {LogDriver: awslogs}
+
+  # Writes to another bucket than the one that the stream uses.
+  WrongBucket:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: firehose.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:*", Resource: [!GetAtt Other.Arn, !Sub "${Other.Arn}/*"]}]}}]
+  Delivery:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt Files.Arn
+        RoleARN: !GetAtt WrongBucket.Arn # expect: high
+
+  # The policy made by AWS doesn't include writing to the bucket.
+  ConfigRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: config.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWS_ConfigRole]
+  Recorder: {Type: "AWS::Config::ConfigurationRecorder", Properties: {RoleARN: !GetAtt ConfigRole.Arn}} # expect: high
+  Channel: {Type: "AWS::Config::DeliveryChannel", Properties: {S3BucketName: !Ref Files}}
+
+  FlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: !Sub "states.${AWS::Region}.amazonaws.com"}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Lost.Arn}]}}]
+  Flow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      RoleArn: !GetAtt FlowRole.Arn # expect: high
+      DefinitionString: !Sub '{"StartAt": "A", "States": {"A": {"Type": "Task", "Resource": "${Worker.Arn}", "End": true}}}'
+
+  CrawlerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: glue.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole]
+  Crawler:
+    Type: AWS::Glue::Crawler
+    Properties:
+      Role: !GetAtt CrawlerRole.Arn # expect: high
+      Targets: {S3Targets: [{Path: !Sub "s3://${Files}/raw/"}]}
+
+  # Waiting for a task takes rights of its own, and so does handing it its roles.
+  Copying: {Type: "AWS::ECS::TaskDefinition", Properties: {TaskRoleArn: !GetAtt TaskRole.Arn}}
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  StartOnly:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "ecs:RunTask", Resource: !Ref Copying}]}}]
+  RunAndWait:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      RoleArn: !GetAtt StartOnly.Arn # expect: high
+      LoggingConfiguration: {Level: ALL, Destinations: [{CloudWatchLogsLogGroup: {LogGroupArn: "arn:aws:logs:eu-west-1:123456789012:log-group:x:*"}}]}
+      Definition:
+        States:
+          Run: {Type: Task, Resource: "arn:aws:states:::ecs:runTask.sync", Parameters: {TaskDefinition: !Ref Copying}}
+          Load: {Type: Task, Resource: !Sub "arn:${AWS::Partition}:states:::glue:startJobRun.sync"}
+
+  # The password that RDS makes, and a parameter.
+  Database: {Type: "AWS::RDS::DBInstance", Properties: {ManageMasterUserPassword: true}}
+  Start:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  Shop:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: !GetAtt Start.Arn # expect: high
+      ContainerDefinitions:
+        - Name: app
+          Secrets:
+            - {Name: PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
+            - {Name: COLOR, ValueFrom: !Sub "arn:aws:ssm:${AWS::Region}:123456789012:parameter/color"}
+
+  # What CodeBuild fetches before the build, and where it runs.
+  Builder:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codebuild.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  BuildIt:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      ServiceRole: !GetAtt Builder.Arn # expect: high
+      VpcConfig: {VpcId: vpc-1, Subnets: [subnet-1], SecurityGroupIds: [sg-1]}
+      Environment:
+        EnvironmentVariables:
+          - {Name: PLAIN, Value: x}
+          - {Name: COLOR, Type: PARAMETER_STORE, Value: /color}
+          - {Name: LOGIN, Type: SECRETS_MANAGER, Value: !Ref Login}
+
+  # Each step of a pipeline, one of them with its own role.
+  Changer: {Type: "AWS::Lambda::Function"}
+  Releaser:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codepipeline.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  OwnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codepipeline.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  Release:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      RoleArn: !GetAtt Releaser.Arn # expect: high
+      Stages:
+        - Name: all
+          Actions:
+            - {Name: a, ActionTypeId: {Category: Source, Owner: AWS, Provider: S3}, Configuration: {S3Bucket: !Ref Files}}
+            - {Name: b, ActionTypeId: {Category: Invoke, Owner: AWS, Provider: Lambda}, Configuration: {FunctionName: !Ref Changer}}
+            - {Name: c, ActionTypeId: {Category: Deploy, Owner: AWS, Provider: CodeDeploy}}
+            - {Name: d, ActionTypeId: {Category: Deploy, Owner: AWS, Provider: ECS}}
+            - Name: e
+              ActionTypeId: {Category: Deploy, Owner: AWS, Provider: S3}
+              Configuration: {BucketName: !Ref Files}
+              RoleArn: !GetAtt OwnRole.Arn # expect: high
+
+  # Data that a function changes on its way, a message when a server stops, and logs.
+  Carrier:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: firehose.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Files.Arn}/*"}]}}]
+  Carrying:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt Files.Arn
+        RoleARN: !GetAtt Carrier.Arn # expect: high
+        ProcessingConfiguration:
+          Processors: [{Type: Lambda, Parameters: [{ParameterName: LambdaArn, ParameterValue: !GetAtt Changer.Arn}]}]
+  Teller:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: autoscaling.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  Stopping: {Type: "AWS::AutoScaling::LifecycleHook", Properties: {NotificationTargetARN: !GetAtt Orders.Arn, RoleARN: !GetAtt Teller.Arn}} # expect: high
+  Logger:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: transfer.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  Door: {Type: "AWS::Transfer::Server", Properties: {LoggingRole: !GetAtt Logger.Arn}} # expect: high
+
+  # The same, with every right that it takes.
+  OkCopying: {Type: "AWS::ECS::TaskDefinition", Properties: {TaskRoleArn: !GetAtt OkTaskRole.Arn}}
+  OkTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+  OkStartAndWait:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "ecs:RunTask", Resource: !Ref OkCopying}, {Effect: Allow, Action: "iam:PassRole", Resource: !GetAtt OkTaskRole.Arn}, {Effect: Allow, Action: ["events:PutTargets", "events:PutRule", "events:DescribeRule"], Resource: "*"}, {Effect: Allow, Action: "glue:*", Resource: "*"}, {Effect: Allow, Action: "logs:CreateLogDelivery", Resource: "*"}]}}]
+  OkRunAndWait:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      RoleArn: !GetAtt OkStartAndWait.Arn
+      LoggingConfiguration: {Level: ALL, Destinations: [{CloudWatchLogsLogGroup: {LogGroupArn: "arn:aws:logs:eu-west-1:123456789012:log-group:x:*"}}]}
+      Definition:
+        States:
+          Run: {Type: Task, Resource: "arn:aws:states:::ecs:runTask.sync", Parameters: {TaskDefinition: !Ref OkCopying}}
+          Load: {Type: Task, Resource: !Sub "arn:${AWS::Partition}:states:::glue:startJobRun.sync"}
+
+  OkDatabase: {Type: "AWS::RDS::DBInstance", Properties: {ManageMasterUserPassword: true}}
+  OkStart:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !GetAtt OkDatabase.MasterUserSecret.SecretArn}, {Effect: Allow, Action: "ssm:GetParameters", Resource: "*"}]}}]
+  OkShop:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ExecutionRoleArn: !GetAtt OkStart.Arn
+      ContainerDefinitions:
+        - Name: app
+          Secrets:
+            - {Name: PASSWORD, ValueFrom: !Sub "${OkDatabase.MasterUserSecret.SecretArn}:password::"}
+            - {Name: COLOR, ValueFrom: !Sub "arn:aws:ssm:${AWS::Region}:123456789012:parameter/color"}
+
+  OkBuilder:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codebuild.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "ssm:GetParameters", Resource: "*"}, {Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !Ref Login}, {Effect: Allow, Action: "ec2:*", Resource: "*"}]}}]
+  OkBuildIt:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      ServiceRole: !GetAtt OkBuilder.Arn
+      VpcConfig: {VpcId: vpc-1, Subnets: [subnet-1], SecurityGroupIds: [sg-1]}
+      Environment:
+        EnvironmentVariables:
+          - {Name: PLAIN, Value: x}
+          - {Name: COLOR, Type: PARAMETER_STORE, Value: /color}
+          - {Name: LOGIN, Type: SECRETS_MANAGER, Value: !Ref Login}
+
+  OkChanger: {Type: "AWS::Lambda::Function"}
+  OkReleaser:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codepipeline.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:*Object", Resource: !Sub "${Files.Arn}/*"}, {Effect: Allow, Action: ["codedeploy:*", "ecs:UpdateService"], Resource: "*"}, {Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt OkChanger.Arn}]}}]
+  OkOwnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: codepipeline.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Files.Arn}/*"}]}}]
+  OkRelease:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      RoleArn: !GetAtt OkReleaser.Arn
+      Stages:
+        - Name: all
+          Actions:
+            - {Name: a, ActionTypeId: {Category: Source, Owner: AWS, Provider: S3}, Configuration: {S3Bucket: !Ref Files}}
+            - {Name: b, ActionTypeId: {Category: Invoke, Owner: AWS, Provider: Lambda}, Configuration: {FunctionName: !Ref OkChanger}}
+            - {Name: c, ActionTypeId: {Category: Deploy, Owner: AWS, Provider: CodeDeploy}}
+            - {Name: d, ActionTypeId: {Category: Deploy, Owner: AWS, Provider: ECS}}
+            - Name: e
+              ActionTypeId: {Category: Deploy, Owner: AWS, Provider: S3}
+              Configuration: {BucketName: !Ref Files}
+              RoleArn: !GetAtt OkOwnRole.Arn
+
+  OkCarrier:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: firehose.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Files.Arn}/*"}, {Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt OkChanger.Arn}]}}]
+  OkCarrying:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt Files.Arn
+        RoleARN: !GetAtt OkCarrier.Arn
+        ProcessingConfiguration:
+          Processors: [{Type: Lambda, Parameters: [{ParameterName: LambdaArn, ParameterValue: !GetAtt OkChanger.Arn}]}]
+  OkTeller:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: autoscaling.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "sqs:SendMessage", Resource: !GetAtt Orders.Arn}]}}]
+  OkStopping: {Type: "AWS::AutoScaling::LifecycleHook", Properties: {NotificationTargetARN: !GetAtt Orders.Arn, RoleARN: !GetAtt OkTeller.Arn}}
+  OkLogger:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: transfer.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      Policies: [{PolicyName: p, PolicyDocument: {Statement: [{Effect: Allow, Action: "logs:*", Resource: "*"}]}}]
+  OkDoor: {Type: "AWS::Transfer::Server", Properties: {LoggingRole: !GetAtt OkLogger.Arn}}

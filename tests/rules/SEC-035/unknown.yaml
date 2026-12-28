@@ -1,0 +1,9 @@
+Parameters:
+  Length: {Type: Number}
+Resources:
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      Policies:
+        PasswordPolicy:
+          MinimumLength: !Ref Length # expect: unknown

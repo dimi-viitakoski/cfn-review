@@ -1,0 +1,20 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Worker: {Type: "AWS::Lambda::Function", Properties: {Role: "arn:aws:iam::123456789012:role/example", Runtime: python3.13, Handler: index.handler, Code: {ZipFile: "def handler(event, context): pass"}}}
+  FailedOrders: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 1209600}}
+  Orders:
+    Type: AWS::SQS::Queue
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedOrders.Arn
+        maxReceiveCount: 5
+  FromQueue: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt Orders.Arn}}
+  # A dead-letter queue needs none itself, and no function reads the last one.
+  FromFailed: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt FailedOrders.Arn}}
+  Other: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 86400}}
+  # The end of the line for events that a function couldn't handle.
+  EventsDeadLetterQueue: {Type: "AWS::SQS::Queue", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {MessageRetentionPeriod: 1209600}}
+  FromEvents: {Type: "AWS::Lambda::EventSourceMapping", Properties: {FunctionName: !Ref Worker, EventSourceArn: !GetAtt EventsDeadLetterQueue.Arn}}

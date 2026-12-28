@@ -1,0 +1,96 @@
+Parameters:
+  Everyone: {Type: String, Default: 0.0.0.0/0}
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  OpenSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: several ways to open a database port
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 0.0.0.0/0} # expect: high
+        - {IpProtocol: tcp, FromPort: 1000, ToPort: 4000, CidrIp: !Ref Everyone} # expect: high
+        - {IpProtocol: "6", FromPort: "6379", ToPort: "6379", CidrIpv6: "::/0"} # expect: high
+        # Every port: SEC-002 reports it, so this rule stays silent.
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+
+  PublicSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: opened by a separate resource}
+  PublicRule: # expect: critical
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !GetAtt PublicSg.GroupId
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      CidrIp: 0.0.0.0/0
+  Cluster:
+    Type: AWS::RDS::DBCluster
+    Properties:
+      Engine: aurora-mysql
+      VpcSecurityGroupIds: [!GetAtt PublicSg.GroupId]
+  ClusterInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      Engine: aurora-mysql
+      DBClusterIdentifier: !Ref Cluster
+      PubliclyAccessible: "true"
+
+  # Every port, but with a public database behind it: worth reporting here too.
+  AllPortsSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: everything open
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: critical
+  PublicDb:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: postgres, VPCSecurityGroups: [!Ref AllPortsSg], PubliclyAccessible: true}
+
+  # Each database below lacks one step of the proof, so this group stays high.
+  PrivateSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: used by databases that are not shown to be reachable
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, CidrIp: 0.0.0.0/0} # expect: high
+  NotPublic:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: mysql, VPCSecurityGroups: [!Ref PrivateSg], PubliclyAccessible: false}
+  NotSaid:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: mysql, VPCSecurityGroups: [!Ref PrivateSg]}
+  OtherPort:
+    Type: AWS::RDS::DBInstance
+    Properties: {Engine: postgres, VPCSecurityGroups: [!Ref PrivateSg], PubliclyAccessible: true}
+  UnknownPort:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      Engine: mysql
+      Port: !Ref Unset
+      VPCSecurityGroups: [!Ref PrivateSg]
+      PubliclyAccessible: true
+  MaybeCreated:
+    Type: AWS::RDS::DBInstance
+    Condition: Maybe
+    Properties: {Engine: mysql, VPCSecurityGroups: [!Ref PrivateSg], PubliclyAccessible: true}
+
+  # Redshift has a port of its own.
+  WarehouseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5439, ToPort: 5439, CidrIp: 0.0.0.0/0} # expect: critical
+  Warehouse:
+    Type: AWS::Redshift::Cluster
+    Properties: {PubliclyAccessible: true, VpcSecurityGroupIds: [!Ref WarehouseGroup]}
+
+  # Shared files, which often ask for no password.
+  FilesGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 2049, ToPort: 2049, CidrIp: 0.0.0.0/0} # expect: high

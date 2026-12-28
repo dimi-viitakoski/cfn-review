@@ -1,0 +1,13 @@
+Parameters:
+  Env: {Type: String}
+Conditions:
+  IsProd: !Equals [!Ref Env, prod]
+Resources:
+  Orders: {Type: "AWS::SQS::Queue", Condition: IsProd}
+  Maybe:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/example
+      Environment:
+        Variables:
+          QUEUE_URL: !GetAtt Orders.Arn # expect: unknown

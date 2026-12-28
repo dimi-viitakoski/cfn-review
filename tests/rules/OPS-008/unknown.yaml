@@ -1,0 +1,6 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  SecurityHeaders: {Type: "AWS::CloudFront::ResponseHeadersPolicy", Condition: Live} # expect: unknown

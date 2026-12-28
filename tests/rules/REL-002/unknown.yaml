@@ -1,0 +1,55 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  OneNat: !Equals [!Ref Unset, "yes"]
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.0.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.1.0/24, AvailabilityZone: !Select [0, !GetAZs ""]}
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.0.2.0/24, AvailabilityZone: !Select [1, !GetAZs ""]}
+  PrivateTableA:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  LinkA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivateTableA}
+  LinkB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivateTableB}
+  PrivateTableB:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  # A common switch: one NAT gateway in test, two in production.
+  RouteB:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !If [OneNat, !Ref Nat, !Ref OtherNat]
+  Nat: # expect: unknown
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref PublicSubnetA}
+  RouteA:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref Nat
+  OtherNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref PrivateSubnetB}
+  ModeNotKnown:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AvailabilityMode: !Ref Unset # expect: unknown
+  NeitherSet: # expect: unknown
+    Type: AWS::EC2::NatGateway
+    Properties: {VpcId: !Ref Vpc}

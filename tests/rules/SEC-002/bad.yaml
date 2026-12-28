@@ -1,0 +1,68 @@
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Properties: {SecurityGroupIds: [!Ref Open]}
+  # Nothing in the template uses this one.
+  Spare:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: high
+  # Only the ports of its listeners answer.
+  ForBalancer:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: medium
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {SecurityGroups: [!GetAtt ForBalancer.GroupId]}
+  BehindBalancer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: sg-0123456789abcdef0, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref ForBalancer}
+  # The output lets a server in another stack use it too.
+  Shared:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: high
+  SharedBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {SecurityGroups: [!Ref Shared]}
+  Open:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: several ways to open every port
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: critical
+        - {IpProtocol: -1, FromPort: 22, ToPort: 22, CidrIpv6: "::/0"} # expect: critical
+        - {IpProtocol: tcp, FromPort: 0, ToPort: 65535, CidrIp: 0.0.0.0/0} # expect: critical
+        - {IpProtocol: "17", FromPort: 1, ToPort: 65535, CidrIp: 0.0.0.0/0} # expect: critical
+  Separate: # expect: critical
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref Open, IpProtocol: "-1", CidrIp: 0.0.0.0/0}
+  ForContainers:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: example
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: critical
+  Containers:
+    Type: AWS::ECS::Service
+    Properties: {NetworkConfiguration: {AwsvpcConfiguration: {SecurityGroups: [!Ref ForContainers]}}}
+
+  # Open to everyone, but only the VPC can reach it.
+  EndpointGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      SecurityGroupIngress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0} # expect: medium
+  Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {VpcEndpointType: Interface, SecurityGroupIds: [!Ref EndpointGroup]}
+
+Outputs:
+  Shared: {Value: !GetAtt Shared.GroupId}

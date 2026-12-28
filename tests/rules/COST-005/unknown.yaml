@@ -1,0 +1,21 @@
+Parameters:
+  Subnet: {Type: "AWS::EC2::Subnet::Id"}
+Resources:
+  Nat: # expect: unknown
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref Subnet}
+  Table: {Type: "AWS::EC2::RouteTable"}
+  Route:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref Table, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref Nat}
+  # As in a template exported from an account.
+  PublicSubnet: {Type: "AWS::EC2::Subnet", Properties: {VpcId: vpc-0123456789abcdef0}}
+  PublicTable: {Type: "AWS::EC2::RouteTable"}
+  Join: {Type: "AWS::EC2::SubnetRouteTableAssociation", Properties: {SubnetId: !Ref PublicSubnet, RouteTableId: !Ref PublicTable}}
+  Out: {Type: "AWS::EC2::Route", Properties: {RouteTableId: !Ref PublicTable, GatewayId: igw-0123456789abcdef0}}
+  Exported: # expect: unknown
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref PublicSubnet}
+  ById:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref Table, DestinationCidrBlock: 10.1.0.0/16, NatGatewayId: nat-0123456789abcdef0}

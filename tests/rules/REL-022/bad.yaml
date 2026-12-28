@@ -1,0 +1,6 @@
+Resources:
+  Default: {Type: "AWS::ElastiCache::ReplicationGroup"} # expect: medium
+  One: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {NumCacheClusters: 1}} # expect: medium
+  NoReplica: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {NumNodeGroups: 1, ReplicasPerNodeGroup: 0}} # expect: medium
+  # Only the data of one shard is lost.
+  Shards: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {NumNodeGroups: 3, ReplicasPerNodeGroup: 0}} # expect: low

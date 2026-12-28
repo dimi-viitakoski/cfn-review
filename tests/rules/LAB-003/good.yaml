@@ -1,0 +1,30 @@
+Resources:
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-0123456789abcdef0
+      InstanceType: t3.small
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+        - DeviceName: /dev/xvdb
+          VirtualName: ephemeral0
+  Largest:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {AvailabilityZone: !Select [0, !GetAZs ""], Size: 100, VolumeType: gp2}
+  # The guide names only gp2 for databases, but gp3 did deploy in a lab.
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t3.small
+      AllocatedStorage: "20"
+      StorageType: gp3
+      MasterUsername: example
+      ManageMasterUserPassword: true

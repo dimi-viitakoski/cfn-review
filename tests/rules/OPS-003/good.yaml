@@ -1,0 +1,21 @@
+Resources:
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: example
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
+  StoppedByAnAlarm:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: example
+      DeploymentConfiguration:
+        Alarms: {AlarmNames: [example], Enable: true, Rollback: true}
+  # CodeDeploy has its own way to stop.
+  ByCodeDeploy:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: example
+      DeploymentController: {Type: CODE_DEPLOY}

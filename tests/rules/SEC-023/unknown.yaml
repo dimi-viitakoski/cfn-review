@@ -1,0 +1,10 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Policy:
+    Type: AWS::NetworkFirewall::FirewallPolicy
+    Properties:
+      FirewallPolicyName: example
+      FirewallPolicy:
+        StatelessDefaultActions: [!Ref Choice] # expect: unknown
+        StatelessFragmentDefaultActions: ["aws:forward_to_sfe"]

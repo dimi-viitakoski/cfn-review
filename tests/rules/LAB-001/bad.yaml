@@ -1,0 +1,7 @@
+Resources:
+  AppRole: # expect: high
+    Type: AWS::IAM::Role
+  Person: # expect: high
+    Type: AWS::IAM::User
+  People: # expect: high
+    Type: AWS::IAM::Group

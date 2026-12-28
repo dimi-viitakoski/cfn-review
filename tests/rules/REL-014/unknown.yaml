@@ -1,0 +1,15 @@
+Parameters:
+  MorePolicies: {Type: CommaDelimitedList}
+Resources:
+  Orders: {Type: "AWS::SQS::Queue"}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]}
+      ManagedPolicyArns: !Ref MorePolicies
+  Worker: {Type: "AWS::Lambda::Function", Properties: {Role: !GetAtt Role.Arn}}
+  FromQueue:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt Orders.Arn # expect: unknown

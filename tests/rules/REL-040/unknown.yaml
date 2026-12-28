@@ -1,0 +1,42 @@
+Parameters:
+  Range: {Type: String}
+  Public: {Type: String}
+Resources:
+  WorkGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: WorkGroup
+  CacheGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CacheGroup
+      SecurityGroupIngress: # expect: unknown
+        - IpProtocol: tcp
+          FromPort: 6379
+          ToPort: 6379
+          CidrIp: !Ref Range
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      VpcConfig: {SecurityGroupIds: [!Ref WorkGroup], SubnetIds: [subnet-1]}
+      Environment: {Variables: {HOST: !GetAtt Cache.PrimaryEndPoint.Address}}
+  Cache: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {SecurityGroupIds: [!Ref CacheGroup]}}
+  # A list of address ranges that is kept elsewhere.
+  ListGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ListGroup
+      SecurityGroupIngress: # expect: unknown
+        - {IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourcePrefixListId: pl-1}
+  Second:
+    Type: AWS::Lambda::Function
+    Properties:
+      VpcConfig: {SecurityGroupIds: [!Ref WorkGroup], SubnetIds: [subnet-1]}
+      Environment: {Variables: {HOST: !Sub "redis://${Listed.PrimaryEndPoint.Address}"}}
+  Listed: {Type: "AWS::ElastiCache::ReplicationGroup", Properties: {SecurityGroupIds: [!Ref ListGroup]}}
+  # Whether the database has a public address isn't known.
+  Database: {Type: "AWS::RDS::DBInstance", Properties: {Engine: mysql, PubliclyAccessible: !Ref Public, VPCSecurityGroups: [!Ref CacheGroup]}}
+  Outside: # expect: unknown
+    Type: AWS::Lambda::Function
+    Properties:
+      Environment: {Variables: {HOST: !GetAtt Database.Endpoint.Address}}

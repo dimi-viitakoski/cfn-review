@@ -1,0 +1,21 @@
+Resources:
+  Website:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration: {IndexDocument: index.html}
+      LifecycleConfiguration:
+        Rules:
+          - {Status: Enabled, ExpirationInDays: 7} # expect: high
+  Pages:
+    Type: AWS::S3::Bucket
+    Properties:
+      LifecycleConfiguration:
+        Rules:
+          - {Status: Enabled, Prefix: "", ExpirationInDays: 30} # expect: high
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        DefaultRootObject: index.html
+        Origins: [{Id: pages, DomainName: !GetAtt Pages.RegionalDomainName}]
+        DefaultCacheBehavior: {TargetOriginId: pages}

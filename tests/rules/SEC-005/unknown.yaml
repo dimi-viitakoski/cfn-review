@@ -1,0 +1,50 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {Port: 80, Protocol: HTTP, VpcId: vpc-0123456789abcdef0}
+  BalancerElsewhere: # expect: unknown
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Unset
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  SchemeNotKnown:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1], Scheme: !Ref Unset}
+  OnUnknownScheme: # expect: unknown
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref SchemeNotKnown
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  Public:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1]}
+  ProtocolNotKnown: # expect: unknown
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: !Ref Unset
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  MaybeExtraRule: # expect: unknown
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTP
+      Port: 81
+      DefaultActions: [{Type: redirect, RedirectConfig: {Protocol: HTTPS, StatusCode: HTTP_301}}]
+  Extra:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: Maybe
+    Properties:
+      ListenerArn: !Ref MaybeExtraRule
+      Priority: 1
+      Conditions: [{Field: path-pattern, Values: [/login]}]
+      Actions: [{Type: forward, TargetGroupArn: !Ref Targets}]

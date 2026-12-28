@@ -1,0 +1,14 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  TrailLogs: {Type: "AWS::Logs::LogGroup", DeletionPolicy: Delete, UpdateReplacePolicy: Delete, Properties: {RetentionInDays: 90}}
+  Trail: {Type: "AWS::CloudTrail::Trail", Properties: {IsLogging: true, S3BucketName: example, CloudWatchLogsLogGroupArn: !GetAtt TrailLogs.Arn, CloudWatchLogsRoleArn: "arn:aws:iam::123456789012:role/example"}}
+  Root:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref TrailLogs
+      FilterPattern: '{ $.userIdentity.type = "Root" }'
+      MetricTransformations:
+        - MetricNamespace: Example/Audit
+          MetricName: RootLogin
+          MetricValue: "1"
+  Alarm: {Type: "AWS::CloudWatch::Alarm", Properties: {MetricName: RootLogin, Namespace: Example/Audit, Statistic: Sum, Period: 300, EvaluationPeriods: 1, Threshold: 0, ComparisonOperator: GreaterThanThreshold}}

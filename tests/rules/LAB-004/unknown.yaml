@@ -1,0 +1,8 @@
+Parameters:
+  Most: {Type: Number}
+Resources:
+  Group:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: "1"
+      MaxSize: !Ref Most # expect: unknown

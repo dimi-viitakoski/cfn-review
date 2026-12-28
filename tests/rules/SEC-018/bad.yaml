@@ -1,0 +1,10 @@
+Resources:
+  App:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: example
+      ContainerDefinitions:
+        - Name: app
+          Image: public.ecr.aws/nginx/nginx:1.27
+          Memory: 256
+          Privileged: true # expect: medium

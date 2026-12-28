@@ -1,0 +1,14 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Devices:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: iot:Connect
+            Resource: arn:aws:iot:eu-west-1:123456789012:client/${iot:Connection.Thing.ThingName}
+          - Effect: Allow
+            Action: iot:Publish
+            Resource: arn:aws:iot:eu-west-1:123456789012:topic/readings/${iot:Connection.Thing.ThingName}

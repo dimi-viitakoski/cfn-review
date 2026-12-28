@@ -1,0 +1,7 @@
+Parameters:
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Orders: {Type: "AWS::Kinesis::Stream", Condition: Live} # expect: unknown
+  Intake: {Type: "AWS::Lambda::Function", Properties: {Environment: {Variables: {STREAM: !Ref Orders}}, Code: {ZipFile: "kinesis.put_record()"}}}

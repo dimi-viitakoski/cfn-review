@@ -1,0 +1,15 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Web:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: example
+      DesiredCount: 2
+      LoadBalancers: [{ContainerName: web, ContainerPort: 80, TargetGroupArn: "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/example/0123456789abcdef"}]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 100
+        MaximumPercent: 200
+  # Nobody waits for an answer from this one.
+  Worker: {Type: "AWS::ECS::Service", Properties: {TaskDefinition: example, DesiredCount: 2, DeploymentConfiguration: {MinimumHealthyPercent: 0}}}
+  # Never two at the same time.
+  OnlyOne: {Type: "AWS::ECS::Service", Properties: {TaskDefinition: example, DesiredCount: 1, LoadBalancers: [{ContainerName: web, ContainerPort: 80, TargetGroupArn: "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/example/0123456789abcdef"}], DeploymentConfiguration: {MinimumHealthyPercent: 0, MaximumPercent: 100}}}

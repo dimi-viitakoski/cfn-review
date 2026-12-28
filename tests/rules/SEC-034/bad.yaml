@@ -1,0 +1,19 @@
+Resources:
+  Template:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 20, Encrypted: false} # expect: medium
+          - DeviceName: /dev/sdb
+            Ebs: {VolumeSize: 20, Encrypted: true}
+          # Left out: the account decides.
+          - DeviceName: /dev/sdc
+            Ebs: {VolumeSize: 20}
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {Encrypted: "false"} # expect: medium

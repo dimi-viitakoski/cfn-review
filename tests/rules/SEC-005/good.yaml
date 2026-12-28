@@ -1,0 +1,69 @@
+Parameters:
+  Unset: {Type: String}
+Resources:
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {Port: 80, Protocol: HTTP, VpcId: vpc-0123456789abcdef0}
+  Public:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1]}
+  Redirects:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig:
+            Protocol: HTTPS
+            Port: "443"
+            StatusCode: HTTP_301
+  Encrypted:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTPS
+      Port: 443
+      Certificates: [{CertificateArn: !Ref Unset}]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  # A fixed answer gives nothing away, and its extra rule belongs to the HTTPS listener.
+  Refuses:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Public
+      Protocol: HTTP
+      Port: 81
+      DefaultActions: [{Type: fixed-response, FixedResponseConfig: {StatusCode: "403"}}]
+  Login:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref Encrypted
+      Priority: 1
+      Conditions: [{Field: path-pattern, Values: [/login]}]
+      Actions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  # Not reachable from the internet.
+  Inside:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1], Scheme: internal}
+  InsideHttp:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Inside
+      Protocol: HTTP
+      Port: 80
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  # A TCP listener may pass encrypted traffic through.
+  Network:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties: {Subnets: [subnet-0123456789abcdef0, subnet-0123456789abcdef1], Type: network}
+  TcpTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties: {Port: 443, Protocol: TCP, VpcId: vpc-0123456789abcdef0}
+  Tcp:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Network
+      Protocol: TCP
+      Port: 443
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref TcpTargets}]

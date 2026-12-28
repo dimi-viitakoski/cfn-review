@@ -1,0 +1,29 @@
+Parameters:
+  Shards: {Type: Number}
+  Stage: {Type: String}
+Conditions:
+  Live: !Equals [!Ref Stage, live]
+Resources:
+  Stream: {Type: "AWS::Kinesis::Stream", Properties: {StreamModeDetails: {StreamMode: ON_DEMAND}}}
+  FromDevices:
+    Type: AWS::IoT::TopicRule
+    Condition: Live
+    Properties:
+      TopicRulePayload:
+        Sql: SELECT * FROM 'example'
+        Actions:
+          - Kinesis:
+              StreamName: !Ref Stream
+              PartitionKey: sensor # expect: unknown
+              RoleArn: arn:aws:iam::123456789012:role/example
+  Sized: {Type: "AWS::Kinesis::Stream", Properties: {ShardCount: !Ref Shards}}
+  ToSized:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      TopicRulePayload:
+        Sql: SELECT * FROM 'example'
+        Actions:
+          - Kinesis:
+              StreamName: !Ref Sized
+              PartitionKey: sensor # expect: unknown
+              RoleArn: arn:aws:iam::123456789012:role/example

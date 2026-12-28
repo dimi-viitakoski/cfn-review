@@ -1,0 +1,50 @@
+Parameters:
+  Unset: {Type: String}
+Conditions:
+  Maybe: !Equals [!Ref Unset, x]
+Resources:
+  Bucket: {Type: "AWS::S3::Bucket"}
+  Table: {Type: "AWS::DynamoDB::Table"}
+  # No endpoint at all. The second NAT gateway in the same VPC isn't reported again.
+  First:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.0.0.0/16}
+  FirstSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref First, CidrBlock: 10.0.0.0/24}
+  MaybeNat: # expect: unknown
+    Type: AWS::EC2::NatGateway
+    Condition: Maybe
+    Properties: {SubnetId: !Ref FirstSubnet}
+  FirstNat: # expect: low
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref FirstSubnet}
+  SecondNat:
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref FirstSubnet}
+  # S3 is covered, DynamoDB is not.
+  Half:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.1.0.0/16}
+  HalfSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Half, CidrBlock: 10.1.0.0/24}
+  HalfNat: # expect: low
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref HalfSubnet}
+  HalfEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {VpcId: !Ref Half, ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'}
+  # Another service, whose name only looks alike.
+  Other:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.2.0.0/16}
+  OtherSubnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Other, CidrBlock: 10.2.0.0/24}
+  OtherNat: # expect: low
+    Type: AWS::EC2::NatGateway
+    Properties: {SubnetId: !Ref OtherSubnet}
+  OtherEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {VpcId: !Ref Other, ServiceName: !Sub 'com.amazonaws.${AWS::Region}.not-s3'}

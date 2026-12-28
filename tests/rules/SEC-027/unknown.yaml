@@ -1,0 +1,7 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      MfaConfiguration: !Ref Choice # expect: unknown

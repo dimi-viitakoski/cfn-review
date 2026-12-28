@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: One server with a data disk, with small problems for testing the reviewer
+Parameters:
+  VpcId: {Type: "AWS::EC2::VPC::Id"}
+  ImageId: {Type: "AWS::EC2::Image::Id"}
+Resources:
+  ServerSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: example-server
+      GroupDescription: HTTPS only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t3.micro
+      SecurityGroupIds: [!GetAtt ServerSg.GroupId]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 20, VolumeType: gp2}
+  OldAddress:
+    Type: AWS::EC2::EIP

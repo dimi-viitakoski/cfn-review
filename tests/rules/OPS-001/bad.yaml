@@ -1,0 +1,18 @@
+Resources:
+  # Reported once, at the first resource that matters.
+  Worker: # expect: medium
+    Type: AWS::Lambda::Function
+  Database:
+    Type: AWS::RDS::DBInstance
+  Servers:
+    Type: AWS::AutoScaling::AutoScalingGroup
+  # An alarm about the bill says nothing about these.
+  TooExpensive:
+    Type: AWS::CloudWatch::Alarm
+    Properties: {Namespace: AWS/Billing, MetricName: EstimatedCharges}
+  # Only CloudFormation calls this one, so it isn't mentioned.
+  Helper:
+    Type: AWS::Lambda::Function
+  Setup:
+    Type: Custom::Setup
+    Properties: {ServiceToken: !GetAtt Helper.Arn}

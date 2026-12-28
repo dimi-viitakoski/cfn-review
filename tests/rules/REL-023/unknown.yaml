@@ -1,0 +1,10 @@
+Parameters:
+  Minimum: {Type: Number}
+Resources:
+  Web:
+    Type: AWS::ECS::Service
+    Properties:
+      DesiredCount: 2
+      LoadBalancers: [{ContainerName: web, ContainerPort: 80, TargetGroupArn: "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/example/0123456789abcdef"}]
+      DeploymentConfiguration:
+        MinimumHealthyPercent: !Ref Minimum # expect: unknown

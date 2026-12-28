@@ -1,0 +1,8 @@
+Parameters:
+  Choice: {Type: String}
+Resources:
+  Reports:
+    Type: AWS::RedshiftServerless::Workgroup
+    Properties:
+      WorkgroupName: example
+      PubliclyAccessible: !Ref Choice # expect: unknown

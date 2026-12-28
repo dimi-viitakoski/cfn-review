@@ -1,0 +1,19 @@
+Parameters:
+  Seconds: {Type: Number}
+Resources:
+  Api: {Type: "AWS::ApiGateway::RestApi", Properties: {Name: example}}
+  Get:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !GetAtt Api.RootResourceId
+      HttpMethod: GET
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Report.Arn}/invocations"
+  Report:
+    Type: AWS::Lambda::Function
+    Properties:
+      Timeout: !Ref Seconds # expect: unknown

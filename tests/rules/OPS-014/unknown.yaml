@@ -1,0 +1,13 @@
+Parameters:
+  Choice: {Type: String}
+Conditions:
+  Logs: !Equals [!Ref Choice, "yes"]
+Resources:
+  App:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      ContainerDefinitions:
+        - Name: app
+          Image: nginx
+          LogConfiguration: !If [Logs, {LogDriver: awslogs}, !Ref AWS::NoValue] # expect: unknown

@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  ReportsKey: {Type: "AWS::KMS::Key", Properties: {EnableKeyRotation: true}}
+  Reports:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: "aws:kms", KMSMasterKeyID: !GetAtt ReportsKey.Arn}
+  # With the key that AWS makes, the right to use the queue is enough.
+  Jobs:
+    Type: AWS::SQS::Queue
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: {MessageRetentionPeriod: 86400, KmsMasterKeyId: alias/aws/sqs}
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+  ReaderRights:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref Reader
+      PolicyName: read
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub ${Reports.Arn}/*
+          - Effect: Allow
+            Action: kms:Decrypt
+            Resource: !GetAtt ReportsKey.Arn
+  JobRights:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref Reader
+      PolicyName: jobs
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Action: "sqs:ReceiveMessage", Resource: !GetAtt Jobs.Arn}]
+  # The key's policy names the role, so the role needs nothing more.
+  SharedKey:
+    Type: AWS::KMS::Key
+    Properties:
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"}, Action: "kms:*", Resource: "*"}
+          - {Effect: Allow, Principal: {AWS: !GetAtt Reader.Arn}, Action: ["kms:Decrypt", "kms:GenerateDataKey*"], Resource: "*"}
+  Notices: {Type: "AWS::SNS::Topic", Properties: {KmsMasterKeyId: !Ref SharedKey}}
+  NoticeRights:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref Reader
+      PolicyName: notices
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Action: "sns:Publish", Resource: !Ref Notices}]
