@@ -133,9 +133,10 @@ def _result(finding: Finding, position: int, file: str, scenarios: int) -> dict[
             {"id": number, "message": _message(e.text), **_location(file, e.line)}
             for number, e in enumerate(finding.evidence, start=1)
         ],
-        # The only fingerprint GitHub uses. Ours stays the same when the lines move.
+        # Under a name of its own. GitHub adds one that it calls `primaryLocationLineHash`, and its
+        # upload action warns about every finding that already has another value there.
         "partialFingerprints": {
-            "primaryLocationLineHash": hashlib.sha256(identity.encode()).hexdigest()[:16] + ":1"
+            "cfnReviewIdentity/v1": hashlib.sha256(identity.encode()).hexdigest()[:16]
         },
         "properties": properties,
     }

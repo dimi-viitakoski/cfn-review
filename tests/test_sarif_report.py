@@ -87,7 +87,8 @@ def test_the_fingerprint_survives_moved_lines(
         file = tmp_path / "t.yaml"
         file.write_text(text)
         results = run(capsys, str(file))["results"]
-        return [result["partialFingerprints"]["primaryLocationLineHash"] for result in results]
+        assert all("primaryLocationLineHash" not in r["partialFingerprints"] for r in results)
+        return [result["partialFingerprints"]["cfnReviewIdentity/v1"] for result in results]
 
     text = (TESTS / "fixtures" / "weak-app.yaml").read_text()
     before = fingerprints(text)

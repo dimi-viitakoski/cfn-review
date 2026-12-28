@@ -19,7 +19,7 @@ of the [JSON report](docs/json-report.md).
 template. So an update can turn a pipeline red. If you don't want that, stay on one version there until you have time
 to look. The wording and the look of the reports can change too.
 
-## 1.0.0, not published yet
+## 1.0.0, December 2026
 
 The first public version.
 
