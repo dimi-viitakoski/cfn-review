@@ -262,7 +262,8 @@ exit code:
 
 **On GitHub,** copy [the example workflow](../examples/github-actions.yml) into `.github/workflows/` and change the
 marked lines. It reviews every pull request, shows the full report on the summary page of the run, and sends the
-findings to code scanning. Give it folders, so that the templates of a project are reviewed together.
+findings to code scanning. A serious finding makes the check of a pull request red. On `main` the run stays green, and
+you see the findings under code scanning. Give it folders, so that the templates of a project are reviewed together.
 
 **For your own programs,** `--format json` gives [the JSON report](json-report.md), whose fields stay stable.
 
