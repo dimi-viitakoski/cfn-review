@@ -598,3 +598,56 @@ def test_a_hidden_parameter_in_the_name_of_an_export_stays_hidden() -> None:
     )
     notes = " ".join(join([stack("a", text), stack("b", text.replace("${P}-out", "b"))]).notes)
     assert "'(hidden)-in'" in notes and "hunter2" not in notes
+
+
+# --- a variable that several functions share ----------------------------------------------
+
+ROLE = """
+  Role:
+    Type: AWS::IAM::Role
+    Properties: {AssumeRolePolicyDocument: {Statement: []}}
+"""
+GIVEN = f"""Resources:{ROLE}
+  Table: {{Type: AWS::DynamoDB::Table, Properties: {{BillingMode: PAY_PER_REQUEST}}}}
+  Bucket: {{Type: AWS::S3::Bucket}}
+  Work:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt Role.Arn
+      Code: {{S3Bucket: example, S3Key: app.zip}}
+      Environment:
+        Variables: {{TABLE: !Ref Table}}
+"""
+GLOBALS = f"""Transform: AWS::Serverless-2016-10-31
+Globals: {{Function: {{Environment: {{Variables: {{TABLE: !Ref Table}}}}}}}}
+Resources:{ROLE}
+  Table: {{Type: AWS::DynamoDB::Table, Properties: {{BillingMode: PAY_PER_REQUEST}}}}
+  One: {{Type: AWS::Serverless::Function, Properties: {{Role: !GetAtt Role.Arn, CodeUri: ./one}}}}
+  Two: {{Type: AWS::Serverless::Function, Properties: {{Role: !GetAtt Role.Arn, CodeUri: ./two}}}}
+"""
+TWICE = """Resources:
+  One: {Type: AWS::CloudFormation::Stack, Properties: {TemplateURL: ./app.yaml}}
+  Two: {Type: AWS::CloudFormation::Stack, Properties: {TemplateURL: ./app.yaml}}
+"""
+
+
+@pytest.mark.parametrize(
+    ("stacks", "expected"),
+    [
+        ([stack("a", GIVEN)], ["a/Work"]),
+        ([stack("a", GIVEN), stack("b", GIVEN)], ["a/Work", "b/Work"]),
+        ([stack(n, GIVEN, file="app.yaml") for n in "ab"], ["a/Work", "b/Work"]),
+        ([stack("main", TWICE), stack("app", GIVEN)], ["main/One/Work", "main/Two/Work"]),
+        ([stack("a", GLOBALS)], []),
+        ([stack("a", GLOBALS), stack("b", GLOBALS), stack("c", GIVEN)], ["c/Work"]),
+        (
+            [stack("a", GIVEN.replace("!Ref Table}", "!Ref Table, FILES: !Ref Bucket}"))],
+            ["a/Work", "a/Work"],
+        ),
+    ],
+    ids=["alone", "same line", "same file", "nested", "Globals", "Globals beside", "one line"],
+)
+def test_only_a_variable_from_globals_is_shared(stacks: Any, expected: list[str]) -> None:
+    rules = [rule for rule in rules_for("production") if rule.id == "REL-039"]
+    found = review("x", join(stacks), rules).findings
+    assert sorted(finding.resource for finding in found) == expected

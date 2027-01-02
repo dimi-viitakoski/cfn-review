@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dimi-viitakoski/cfn-review
-          ref: v1.0.1
+          ref: v1.0.2
           path: .cfn-review
           persist-credentials: false
 

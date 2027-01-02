@@ -44,7 +44,7 @@ Found = tuple[Path, Resource, str, str, Answer]
 
 def check(architecture: Architecture) -> Iterator[Problem | CouldNotCheck]:
     everyone = list(workers(architecture))
-    lines = Counter(w.resource.line_of(*path) for w in everyone for path, _ in w.variables)
+    places = Counter(_place(w.resource, path) for w in everyone for path, _ in w.variables)
     for worker in everyone:
         resource = worker.resource
         role = role_of(architecture, resource.get(*worker.role))
@@ -59,7 +59,8 @@ def check(architecture: Architecture) -> Iterator[Problem | CouldNotCheck]:
             guess = path[: len(worker.variables_at)] == worker.variables_at and worker.code is None
             if guess and (
                 isinstance(answer, Unknown)
-                or lines[resource.line_of(*path)] > 1
+                or isinstance(resource.get("Code", "ZipFile"), Unknown)  # it may be right here
+                or places[_place(resource, path)] > 1
                 or target.type == "AWS::Lambda::Function"
             ):
                 continue
@@ -71,6 +72,12 @@ def check(architecture: Architecture) -> Iterator[Problem | CouldNotCheck]:
                 Evidence(f"nothing gives {role.logical_id} {missing} for that", role.line),
             )
             yield Problem(resource, path, steps, Severity.MEDIUM if guess else None)
+
+
+def _place(resource: Resource, path: Path) -> tuple[str, int, Path]:
+    """Where a variable is written. A line alone isn't enough: two stacks can have the same one, and
+    a line can hold several variables. One from Globals has the same place in each function."""
+    return resource.logical_id.rpartition("/")[0], resource.line_of(*path), path
 
 
 def _uses(architecture: Architecture, worker: Worker, role: Resource) -> Iterator[Found]:
